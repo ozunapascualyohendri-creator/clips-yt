@@ -43,6 +43,7 @@ export function Mp4Download({
   const [msg, setMsg] = useState("");
   const [subs, setSubs] = useState("amarillo");
   const [vertical, setVertical] = useState(true);
+  const [q, setQ] = useState(1080);
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -53,7 +54,7 @@ export function Mp4Download({
   useEffect(() => {
     setJob(null);
     setErr("");
-  }, [videoId, start, end, subs, vertical]);
+  }, [videoId, start, end, subs, vertical, q]);
 
   const poll = (id: string) => {
     if (timer.current) window.clearInterval(timer.current);
@@ -91,7 +92,7 @@ export function Mp4Download({
       const r = await fetch("/api/jobs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical }),
+        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical, q }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");
@@ -290,7 +291,7 @@ export function Mp4Download({
   const pct = job?.status === "done" ? 100 : pm ? Math.min(99, Number(pm[1])) : job?.status === "processing" ? 1 : 0;
   const pasoTxt =
     job?.status === "processing" ? (pm ? pm[2] : "Empezando…") : "En la fila, ya casi te toca…";
-  const estimado = Math.round(20 + durClip * 0.5 + (subs ? durClip * 1.2 : 0) + (vertical ? durClip * 0.3 : 0));
+  const estimado = Math.round(20 + durClip * 0.5 + (subs ? durClip * 1.2 : 0) + (vertical ? durClip * 0.3 : 0) + (q === 1080 ? durClip * 0.6 : q === 480 ? -durClip * 0.15 : 0));
   const ESTILOS: [string, string, string][] = [
     ["", "Sin subtítulos", "var(--line)"],
     ["amarillo", "Amarillo", "#FFE500"],
@@ -319,6 +320,28 @@ export function Mp4Download({
                 {n}
               </button>
             ))}
+          </div>
+          <div className="mb-2">
+            <p className="mb-1 text-xs font-semibold">🎞️ Calidad del video</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([
+                [1080, "Full HD", "1080p · la mejor"],
+                [720, "HD", "720p · rápida"],
+                [480, "Ligera", "480p · pesa poco"],
+              ] as const).map(([v, t, d]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setQ(v)}
+                  className={"rounded-lg px-1 py-1.5 text-[11px] " + (q === v ? "btn-brand" : "btn")}
+                >
+                  <b>{t}</b>
+                  <br />
+                  <span className="text-[9px] opacity-80">{d}</span>
+                </button>
+              ))}
+            </div>
+            {q === 1080 && <p className="muted mt-1 text-[10px]">Full HD tarda un poquito más. Si el video no tiene 1080p, sale en la mejor que tenga.</p>}
           </div>
           <label className="mt-1.5 flex items-center gap-1.5 text-[11px]">
             <input type="checkbox" checked={vertical} onChange={(e) => setVertical(e.target.checked)} />
