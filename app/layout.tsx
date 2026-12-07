@@ -1,0 +1,22 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Clips YT — Corta tus videos de YouTube",
+  description: "Pega un link de YouTube, marca todos los clips que quieras y guárdalos.",
+  appleWebApp: { capable: true, title: "Clips YT", statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0b0b10",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="es">
+      <body className="min-h-screen antialiased">{children}</body>
+    </html>
+  );
+}
