@@ -150,6 +150,23 @@ export function Mp4Download({
     setMsg(t);
     window.setTimeout(() => setMsg(""), 2500);
   };
+  let cap: { title: string; desc: string } | null = null;
+  if (job?.status === "done" && (job?.error || "").startsWith("CAP|")) {
+    try {
+      cap = JSON.parse((job!.error as string).slice(4));
+    } catch {
+      cap = null;
+    }
+  }
+  const copiarTxt = async (t: string, que: string) => {
+    try {
+      await navigator.clipboard.writeText(t);
+      aviso(`✔ ${que} copiado`);
+    } catch {
+      window.prompt(`Copia el ${que.toLowerCase()}:`, t);
+    }
+  };
+
 
   const compartirVideo = async () => {
     if (!job?.file_url) return;
@@ -217,6 +234,27 @@ export function Mp4Download({
             <div className="h-full rounded-full transition-all" style={{ width: `${dlPct}%`, background: "#22c55e" }} />
           </div>
         </div>
+        {cap && (
+          <div className="mb-2 rounded-lg p-2 text-xs" style={{ background: "var(--card2)", border: "1px solid var(--line)" }}>
+            <p className="mb-1 font-bold">✍️ Para subirlo a Facebook / TikTok</p>
+            <p className="muted text-[10px]">Título</p>
+            <p className="mb-1 font-semibold">{cap.title}</p>
+            <button className="btn mb-2 w-full py-1.5 text-[11px]" onClick={() => copiarTxt(cap!.title, "Título")}>
+              📋 Copiar título
+            </button>
+            <p className="muted text-[10px]">Descripción</p>
+            <p className="mb-1 whitespace-pre-line">{cap.desc}</p>
+            <button className="btn w-full py-1.5 text-[11px]" onClick={() => copiarTxt(cap!.desc, "Descripción")}>
+              📋 Copiar descripción
+            </button>
+            <button
+              className="btn mt-1 w-full py-1.5 text-[11px]"
+              onClick={() => copiarTxt(`${cap!.title}\n\n${cap!.desc}`, "Título y descripción")}
+            >
+              📋 Copiar los dos juntos
+            </button>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-1.5">
           <a className="btn-brand px-2 py-2 text-xs" href={shortcutLink(job.file_url)}>
             📲 Guardar en Fotos
