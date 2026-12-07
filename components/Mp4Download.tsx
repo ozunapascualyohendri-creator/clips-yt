@@ -170,7 +170,15 @@ export function Mp4Download({
     const dl = `${job.file_url}?download=${nice(label)}.mp4`;
     return (
       <div className="mt-2 rounded-xl p-2" style={{ background: "var(--card)", border: "1px solid var(--line)" }}>
-        <p className="mb-2 text-xs font-semibold text-green-500">✔ Tu MP4 está listo</p>
+        <p className="mb-2 text-xs font-semibold text-green-500">✔ Tu MP4 está listo, míralo aquí 👇</p>
+        <video
+          src={job.file_url}
+          controls
+          playsInline
+          preload="metadata"
+          className="mb-2 w-full rounded-lg bg-black"
+          style={{ maxHeight: "60vh" }}
+        />
         <div className="grid grid-cols-2 gap-1.5">
           <a className="btn-brand px-2 py-2 text-xs" href={shortcutLink(job.file_url)}>
             📲 Guardar en Fotos
@@ -201,6 +209,8 @@ export function Mp4Download({
     );
   }
 
+  const durClip = Math.max(1, end - start);
+  const estimado = Math.round(20 + durClip * 0.5 + (subs ? durClip * 1.2 : 0) + (vertical ? durClip * 0.3 : 0));
   const ESTILOS: [string, string, string][] = [
     ["", "Sin subtítulos", "var(--line)"],
     ["amarillo", "Amarillo", "#FFE500"],
@@ -236,15 +246,35 @@ export function Mp4Download({
           </label>
         </div>
       )}
-      <button className="btn w-full py-2 text-xs" onClick={pedir} disabled={busy}>
-        {busy
-          ? job?.status === "processing"
-            ? subs
-              ? `⏳ Cortando y poniendo subtítulos… ${secs}s`
-              : `⏳ Cortando tu clip… ${secs}s`
-            : `⏳ Preparando tu clip… ${secs}s`
-          : "⬇️ Descargar MP4"}
-      </button>
+      {busy ? (
+        <div className="rounded-xl p-2" style={{ background: "var(--card)", border: "1px solid var(--line)" }}>
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="font-semibold">
+              ⏳{" "}
+              {job?.status === "processing"
+                ? job?.error || (subs ? "Cortando y poniendo subtítulos…" : "Cortando tu clip…")
+                : "En la fila, ya casi…"}
+            </span>
+            <span className="muted">{secs}s</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--line)" }}>
+            <div
+              className="h-full rounded-full transition-all duration-700"
+              style={{
+                width: `${Math.min(95, Math.round((secs / estimado) * 100))}%`,
+                background: "linear-gradient(90deg,#ff2d55,#ff7a45)",
+              }}
+            />
+          </div>
+          <p className="muted mt-1 text-[10px]">
+            Suele tardar unos {estimado} s. Puedes seguir marcando clips mientras tanto.
+          </p>
+        </div>
+      ) : (
+        <button className="btn-brand w-full py-2 text-xs" onClick={pedir}>
+          ⬇️ Descargar MP4{subs ? " con subtítulos" : ""}
+        </button>
+      )}
       {err && <p className="mt-1 text-[11px] text-red-500">{err}</p>}
     </div>
   );
