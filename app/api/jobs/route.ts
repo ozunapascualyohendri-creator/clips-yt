@@ -6,7 +6,7 @@ const MAX_LEN = 180;
 export async function POST(req: Request) {
   const sb = getAdmin();
   if (!sb) return json({ error: "La descarga MP4 no está activada todavía." }, 503);
-  let body: { video_id?: string; start_sec?: number; end_sec?: number; label?: string };
+  let body: { video_id?: string; start_sec?: number; end_sec?: number; label?: string; subs?: string; vertical?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -19,6 +19,10 @@ export async function POST(req: Request) {
   if (e - s > MAX_LEN) return json({ error: `El clip puede durar máximo ${MAX_LEN / 60} minutos.` }, 400);
   const start = Math.round(s * 10) / 10;
   const end = Math.round(e * 10) / 10;
+  // Opciones (subtítulos virales / vertical) viajan al worker dentro del label: "§subs=amarillo;v=1§ nombre"
+  const subs = ["amarillo", "verde", "rojo", "caja"].includes(String(body.subs)) ? String(body.subs) : "";
+  const opts = subs || body.vertical ? `§subs=${subs};v=${body.vertical ? 1 : 0}§ ` : "";
+  const label = (opts + (body.label || "").slice(0, 100)).trim() || null;
 
   // Reusar uno igual que ya esté listo o en camino (últimas 24h)
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
@@ -28,6 +32,7 @@ export async function POST(req: Request) {
     .eq("video_id", v)
     .eq("start_sec", start)
     .eq("end_sec", end)
+    .filter("label", label === null ? "is" : "eq", label === null ? null : label)
     .in("status", ["pending", "processing", "done"])
     .gte("created_at", since)
     .order("created_at", { ascending: false })
@@ -40,7 +45,7 @@ export async function POST(req: Request) {
 
   const { data, error } = await sb
     .from("clip_jobs")
-    .insert({ video_id: v, start_sec: start, end_sec: end, label: (body.label || "").slice(0, 120) || null, user_id: null })
+    .insert({ video_id: v, start_sec: start, end_sec: end, label, user_id: null })
     .select()
     .single();
   if (error) return json({ error: error.message }, 500);

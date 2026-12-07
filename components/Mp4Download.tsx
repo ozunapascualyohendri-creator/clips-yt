@@ -40,6 +40,8 @@ export function Mp4Download({
   const [secs, setSecs] = useState(0);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [msg, setMsg] = useState("");
+  const [subs, setSubs] = useState("amarillo");
+  const [vertical, setVertical] = useState(true);
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -50,7 +52,7 @@ export function Mp4Download({
   useEffect(() => {
     setJob(null);
     setErr("");
-  }, [videoId, start, end]);
+  }, [videoId, start, end, subs, vertical]);
 
   const poll = (id: string) => {
     if (timer.current) window.clearInterval(timer.current);
@@ -88,7 +90,7 @@ export function Mp4Download({
       const r = await fetch("/api/jobs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label }),
+        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");
@@ -199,12 +201,47 @@ export function Mp4Download({
     );
   }
 
+  const ESTILOS: [string, string, string][] = [
+    ["", "Sin subtítulos", "var(--line)"],
+    ["amarillo", "Amarillo", "#FFE500"],
+    ["verde", "Verde", "#3CFF33"],
+    ["rojo", "Rojo", "#FF3030"],
+    ["caja", "Caja", "#FFFFFF"],
+  ];
   return (
     <div className="mt-2">
+      {!busy && (
+        <div className="mb-2 rounded-xl p-2" style={{ background: "var(--card)", border: "1px solid var(--line)" }}>
+          <p className="mb-1 text-[11px] font-semibold">🔥 Subtítulos virales (siguen la voz solos)</p>
+          <div className="flex flex-wrap gap-1">
+            {ESTILOS.map(([k, n, c]) => (
+              <button
+                key={k || "no"}
+                onClick={() => setSubs(k)}
+                className="rounded-lg px-2 py-1 text-[11px] font-bold"
+                style={{
+                  background: subs === k ? "#111" : "transparent",
+                  color: subs === k ? (k ? c : "#fff") : "inherit",
+                  border: `1.5px solid ${subs === k ? c : "var(--line)"}`,
+                }}
+              >
+                {k ? "AA " : ""}
+                {n}
+              </button>
+            ))}
+          </div>
+          <label className="mt-1.5 flex items-center gap-1.5 text-[11px]">
+            <input type="checkbox" checked={vertical} onChange={(e) => setVertical(e.target.checked)} />
+            Formato vertical 9:16 (TikTok / Reels)
+          </label>
+        </div>
+      )}
       <button className="btn w-full py-2 text-xs" onClick={pedir} disabled={busy}>
         {busy
           ? job?.status === "processing"
-            ? `⏳ Cortando tu clip… ${secs}s`
+            ? subs
+              ? `⏳ Cortando y poniendo subtítulos… ${secs}s`
+              : `⏳ Cortando tu clip… ${secs}s`
             : `⏳ Preparando tu clip… ${secs}s`
           : "⬇️ Descargar MP4"}
       </button>
