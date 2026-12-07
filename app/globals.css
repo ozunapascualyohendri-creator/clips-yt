@@ -55,7 +55,9 @@ body { -webkit-tap-highlight-color: transparent; }
   }
 }
 html, body { background: var(--bg); }
-.anime-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; }
+.anime-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+main { position: relative; z-index: 1; }
+body { background: transparent !important; }
 .anime-layer { position: absolute; inset: -4%; background-size: cover; background-position: center; transition: opacity 1.6s ease; animation: kenburns 30s ease-in-out infinite alternate; }
 .anime-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,6,13,.35) 0%, rgba(7,6,13,.55) 40%, rgba(7,6,13,.82) 100%); }
 @keyframes kenburns { from { transform: scale(1) translateY(0); } to { transform: scale(1.08) translateY(-2%); } }
