@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Invitar } from "./Invitar";
 import type { User } from "@supabase/supabase-js";
 import { useYouTubePlayer } from "./useYouTubePlayer";
 import { canonicalUrl, fmt, parseStartParam, parseTime, parseYouTubeId, thumb, youtubeShareLink } from "@/lib/youtube";
@@ -375,6 +376,8 @@ export default function ClipStudio() {
             <p className="muted text-xs">Modo: {modo}</p>
           </div>
         </div>
+        <div className="flex items-center gap-1.5">
+        <Invitar />
         {hasSupabase ? (
           user ? (
             <button className="btn text-xs" onClick={salir} title={user.email || ""}>
@@ -388,6 +391,7 @@ export default function ClipStudio() {
         ) : (
           <span className="chip muted">Sin nube</span>
         )}
+        </div>
       </header>
 
       {localPending > 0 && store?.mode === "cloud" && (
