@@ -38,6 +38,8 @@ export function Mp4Download({
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [secs, setSecs] = useState(0);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [msg, setMsg] = useState("");
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -99,6 +101,69 @@ export function Mp4Download({
     }
   };
 
+  // Cuando el MP4 está listo, se baja en segundo plano para poder compartir el archivo directo
+  useEffect(() => {
+    setBlob(null);
+    if (job?.status !== "done" || !job.file_url) return;
+    let vivo = true;
+    fetch(job.file_url)
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => vivo && b && setBlob(b))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [job?.status, job?.file_url]);
+
+  const aviso = (t: string) => {
+    setMsg(t);
+    window.setTimeout(() => setMsg(""), 2500);
+  };
+
+  const compartirVideo = async () => {
+    if (!job?.file_url) return;
+    const nombre = `${nice(label)}.mp4`;
+    try {
+      if (blob && typeof File !== "undefined") {
+        const f = new File([blob], nombre, { type: "video/mp4" });
+        if (navigator.canShare?.({ files: [f] })) {
+          await navigator.share({ files: [f], title: label || "Clip" });
+          return;
+        }
+      }
+      if (navigator.share) {
+        await navigator.share({ url: job.file_url, title: label || "Clip" });
+        return;
+      }
+      window.open(job.file_url, "_blank");
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") window.open(job.file_url, "_blank");
+    }
+  };
+
+  const compartirLink = async () => {
+    if (!job?.file_url) return;
+    try {
+      if (navigator.share) {
+        await navigator.share({ url: job.file_url, title: label || "Clip" });
+        return;
+      }
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+    }
+    copiar();
+  };
+
+  const copiar = async () => {
+    if (!job?.file_url) return;
+    try {
+      await navigator.clipboard.writeText(job.file_url);
+      aviso("✔ Link copiado. Ahora corre el atajo Guardar Clip.");
+    } catch {
+      window.prompt("Copia este link:", job.file_url);
+    }
+  };
+
   if (job?.status === "done" && job.file_url) {
     const dl = `${job.file_url}?download=${nice(label)}.mp4`;
     return (
@@ -108,10 +173,20 @@ export function Mp4Download({
           <a className="btn-brand px-2 py-2 text-xs" href={shortcutLink(job.file_url)}>
             📲 Guardar en Fotos
           </a>
-          <a className="btn px-2 py-2 text-xs" href={dl} download={`${nice(label)}.mp4`}>
-            ⬇️ Descargar
-          </a>
+          <button className="btn px-2 py-2 text-xs" onClick={compartirVideo}>
+            {blob ? "📤 Compartir video" : "📤 Compartir"}
+          </button>
+          <button className="btn px-2 py-2 text-xs" onClick={compartirLink}>
+            🔗 Enviar link al atajo
+          </button>
+          <button className="btn px-2 py-2 text-xs" onClick={copiar}>
+            📋 Copiar link
+          </button>
         </div>
+        {msg && <p className="mt-1 text-[11px] text-green-500">{msg}</p>}
+        <a className="btn mt-1.5 block w-full px-2 py-2 text-center text-xs" href={dl} download={`${nice(label)}.mp4`}>
+          ⬇️ Descargar a Archivos
+        </a>
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <a className="muted text-[11px] underline" href={job.file_url} target="_blank" rel="noreferrer">
             Abrir video (Compartir → Guardar video)
@@ -152,24 +227,34 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
             Ponle de nombre exactamente: <b>Guardar Clip</b> (con G y C mayúsculas).
           </li>
           <li>
-            Agrega la acción <b>Obtener contenido de URL</b> y en la URL pon <b>Entrada del atajo</b>.
+            Agrega <b>Obtener URLs de</b>. Toca la palabra azul y elige <b>Entrada del atajo</b>.
           </li>
           <li>
-            Agrega la acción <b>Guardar en álbum de fotos</b> (álbum: Recientes).
+            Agrega <b>Obtener contenido de URL</b>. En la URL toca la palabra azul y elige la burbuja <b>URLs</b> (no
+            escribas ninguna dirección).
           </li>
           <li>
-            En los detalles del atajo (ⓘ) activa <b>Mostrar en hoja de compartir</b> y que acepte <b>Texto</b> y <b>URL</b>.
+            Agrega <b>Guardar en álbum de fotos</b> (álbum: Recientes).
           </li>
           <li>
-            Listo. En la web toca <b>📲 Guardar en Fotos</b>. La primera vez el iPhone te pregunta si permites el acceso: dale{" "}
-            <b>Permitir siempre</b>.
+            En la ⓘ activa <b>Mostrar en hoja de compartir</b>. Arriba, en <b>Si no hay entrada</b>, elige{" "}
+            <b>Obtener portapapeles</b>.
+          </li>
+          <li>
+            Listo. Ahora tienes 3 formas: <b>📲 Guardar en Fotos</b> (lo corre directo), <b>🔗 Enviar link al atajo</b>{" "}
+            (en la hoja de compartir eliges <b>Guardar Clip</b>) o <b>📋 Copiar link</b> y luego corres el atajo. La
+            primera vez dale <b>Permitir siempre</b>.
           </li>
         </ol>
+        <p className="muted mt-2 text-xs">
+          Si le das ▶️ dentro de Atajos te sale error porque ahí no recibe ningún link. Eso es normal: pruébalo desde esta
+          página.
+        </p>
         <div className="mt-4 rounded-xl p-3 text-sm" style={{ background: "var(--card2)", border: "1px solid var(--line)" }}>
           <p className="font-semibold">Sin atajo también se puede:</p>
           <p className="muted">
-            Toca <b>Abrir video</b>, deja que cargue, toca <b>Compartir</b> (el cuadrito con flecha) → <b>Guardar video</b>. O usa{" "}
-            <b>⬇️ Descargar</b> y búscalo en la app Archivos → Descargas.
+            Toca <b>📤 Compartir video</b> y en la hoja de compartir elige <b>Guardar video</b>: cae directo en Fotos. O usa{" "}
+            <b>⬇️ Descargar a Archivos</b> y búscalo en Archivos → Descargas.
           </p>
         </div>
         <button className="btn-brand mt-4 w-full" onClick={onClose}>
