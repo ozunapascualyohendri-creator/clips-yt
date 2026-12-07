@@ -27,12 +27,16 @@ export function Mp4Download({
   end,
   label,
   onHelp,
+  go = 0,
+  delay = 0,
 }: {
   videoId: string;
   start: number;
   end: number;
   label?: string | null;
   onHelp: () => void;
+  go?: number;
+  delay?: number;
 }) {
   const [job, setJob] = useState<Job | null>(null);
   const [err, setErr] = useState("");
@@ -105,6 +109,18 @@ export function Mp4Download({
       setErr((e as Error).message);
     }
   };
+
+  // "Cortar todos": cuando el padre sube el contador, pide este MP4 solo
+  const goIni = useRef(go);
+  useEffect(() => {
+    if (go === goIni.current) return;
+    goIni.current = go;
+    const t = window.setTimeout(() => {
+      if (!busy && job?.status !== "done") pedir();
+    }, delay);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [go]);
 
   // Cuando el MP4 está listo, se baja en segundo plano para poder compartir el archivo directo
   useEffect(() => {

@@ -193,10 +193,12 @@ export default function ClipStudio() {
   };
 
   // ✨ Clips automáticos
-  const buscarAuto = async () => {
-    if (!videoId) return;
+  const [cortarTodo, setCortarTodo] = useState(0);
+  const buscarAuto = async (): Promise<number> => {
+    if (!videoId) return 0;
     setAutoBusy(true);
     setAutoInfo("");
+    let n = 0;
     try {
       const dur = yt.duration ? Math.floor(yt.duration) : 0;
       const r = await fetch(`/api/auto-clips?v=${videoId}&len=${autoLen}&n=${autoN || 9999}&dur=${dur}&intro=${skipIntro ? 1 : 0}`, { cache: "no-store" });
@@ -204,6 +206,7 @@ export default function ClipStudio() {
       if (!r.ok) throw new Error(j.error || "Error");
       const list = (j.clips || []) as AutoItem[];
       setAutoList(list);
+      n = list.length;
       if (!list.length) setAutoInfo("No pude sacar clips de este video. Dale play un momento y prueba otra vez.");
       else if (j.has_heatmap) setAutoInfo("Basado en lo que la gente más repite de este video en YouTube 🔥");
       else if (j.chapters) setAutoInfo("Este video no tiene datos de lo más visto; usé sus capítulos.");
@@ -217,6 +220,15 @@ export default function ClipStudio() {
       say("Error buscando clips: " + (e as Error).message);
     } finally {
       setAutoBusy(false);
+    }
+    return n;
+  };
+
+  const analizarYCortar = async () => {
+    const n = await buscarAuto();
+    if (n > 0) {
+      window.setTimeout(() => setCortarTodo((x) => x + 1), 400);
+      say(`🎬 Cortando ${n} clip(s) con los mejores momentos. Salen uno por uno abajo.`);
     }
   };
 
@@ -511,22 +523,6 @@ export default function ClipStudio() {
               </button>
             ))}
             {valido && <span className="muted ml-auto text-xs">Dura {fmt(fin! - inicio!)}</span>}
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="Otro: 45 o 1:30"
-              className="input py-1"
-              style={{ width: 120, ...(lenTxt ? { borderColor: "#ff2d55" } : {}) }}
-              value={lenTxt}
-              onChange={(e) => {
-                const t = e.target.value.replace(/[^\d:.]/g, "");
-                setLenTxt(t);
-                const p = t.split(":");
-                const sec = p.length > 1 ? Number(p[0]) * 60 + Number(p[1] || 0) : Number(t);
-                if (sec > 0) setAutoLen(Math.max(5, Math.min(180, Math.round(sec))));
-              }}
-            />
-            {lenTxt && <span className="muted text-[10px]">= {autoLen}s (de 5s a 3 min)</span>}
           </div>
 
           <input
@@ -588,12 +584,31 @@ export default function ClipStudio() {
               <button
                 key={n}
                 className="chip"
-                style={autoLen === n ? { borderColor: "#ff2d55", color: "#ff2d55" } : undefined}
-                onClick={() => setAutoLen(n)}
+                style={autoLen === n && !lenTxt ? { borderColor: "#ff2d55", color: "#ff2d55" } : undefined}
+                onClick={() => {
+                  setAutoLen(n);
+                  setLenTxt("");
+                }}
               >
                 {n}s
               </button>
             ))}
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="Otro: 45 o 1:30"
+              className="input py-1"
+              style={{ width: 120, ...(lenTxt ? { borderColor: "#ff2d55" } : {}) }}
+              value={lenTxt}
+              onChange={(e) => {
+                const t = e.target.value.replace(/[^\d:.]/g, "");
+                setLenTxt(t);
+                const p = t.split(":");
+                const sec = p.length > 1 ? Number(p[0]) * 60 + Number(p[1] || 0) : Number(t);
+                if (sec > 0) setAutoLen(Math.max(5, Math.min(180, Math.round(sec))));
+              }}
+            />
+            {lenTxt && <span className="muted text-[10px]">= {autoLen}s (de 5s a 3 min)</span>}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="muted w-16 text-xs">Cantidad</span>
@@ -622,9 +637,13 @@ export default function ClipStudio() {
             <input type="checkbox" checked={skipIntro} onChange={(e) => setSkipIntro(e.target.checked)} />
             ⏭️ Saltar la intro (y los anuncios del youtuber)
           </label>
-          <button className="btn-brand mt-3 w-full" onClick={buscarAuto} disabled={autoBusy}>
-            {autoBusy ? "Buscando los mejores momentos…" : "✨ Hacer clips automáticos"}
+          <button className="btn-brand mt-3 w-full py-4 text-base" onClick={analizarYCortar} disabled={autoBusy}>
+            {autoBusy ? "Analizando los mejores momentos…" : "🎬 Analizar y cortar los mejores momentos"}
           </button>
+          <button className="btn mt-2 w-full" onClick={() => buscarAuto()} disabled={autoBusy}>
+            ✨ Solo buscar los momentos (sin cortar)
+          </button>
+          <p className="muted mt-1 text-[11px]">El primero analiza el video y te deja todos los clips cortados en MP4 listos para bajar. Usa los colores de subtítulos y la calidad que tenga cada clip (amarillo, vertical, 1080p).</p>
           {autoInfo && <p className="muted mt-2 text-xs">{autoInfo}</p>}
           {autoList.length > 0 && (
             <>
@@ -634,6 +653,9 @@ export default function ClipStudio() {
                 disabled={autoList.every((a) => a.saved)}
               >
                 {autoList.every((a) => a.saved) ? "✔ Todos guardados" : `Guardar todos (${autoList.filter((a) => !a.saved).length})`}
+              </button>
+              <button className="btn-brand mt-2 w-full" onClick={() => setCortarTodo((x) => x + 1)}>
+                🎬 Cortar todos en MP4 ({autoList.length})
               </button>
               <ul className="mt-3 space-y-2">
                 {autoList.map((a, i) => {
@@ -678,7 +700,7 @@ export default function ClipStudio() {
                           {a.saved ? "✔ Guardado" : "Guardar"}
                         </button>
                       </div>
-                      <Mp4Download videoId={videoId} start={a.start_sec} end={a.end_sec} label={a.label} onHelp={() => setShowHelp(true)} />
+                      <Mp4Download videoId={videoId} start={a.start_sec} end={a.end_sec} label={a.label} onHelp={() => setShowHelp(true)} go={cortarTodo} delay={i * 400} />
                     </li>
                   );
                 })}
