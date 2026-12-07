@@ -215,6 +215,18 @@ export function buildAutoClips(opts: {
     }
   }
 
+  // 4) Llenar el resto del video, uno detrás de otro (para "Todo el video" o números grandes)
+  if (picked.length < n) {
+    let s = 0;
+    while (s + Math.min(5, L) <= duration && picked.length < n) {
+      const e = Math.min(duration, s + L);
+      if (free(s, e)) {
+        picked.push({ start_sec: r1(s), end_sec: r1(e), score: 20, reason: "Parte del video", label: "" });
+        s = e + 1;
+      } else s += 1;
+    }
+  }
+
   picked.sort((a, b) => b.score - a.score || a.start_sec - b.start_sec);
   return picked.map((p, i) => ({
     ...p,

@@ -39,6 +39,7 @@ export function Mp4Download({
   const [busy, setBusy] = useState(false);
   const [secs, setSecs] = useState(0);
   const [blob, setBlob] = useState<Blob | null>(null);
+  const [dlPct, setDlPct] = useState(0);
   const [msg, setMsg] = useState("");
   const [subs, setSubs] = useState("amarillo");
   const [vertical, setVertical] = useState(true);
@@ -79,7 +80,7 @@ export function Mp4Download({
         setBusy(false);
         setErr("Se tardó demasiado. Toca otra vez para reintentar.");
       }
-    }, 3000);
+    }, 1500);
   };
 
   const pedir = async () => {
@@ -108,10 +109,38 @@ export function Mp4Download({
     setBlob(null);
     if (job?.status !== "done" || !job.file_url) return;
     let vivo = true;
-    fetch(job.file_url)
-      .then((r) => (r.ok ? r.blob() : null))
-      .then((b) => vivo && b && setBlob(b))
-      .catch(() => {});
+    setDlPct(0);
+    (async () => {
+      try {
+        const r = await fetch(job.file_url!);
+        if (!r.ok) return;
+        const total = Number(r.headers.get("content-length")) || 0;
+        if (!r.body || !total) {
+          const b = await r.blob();
+          if (vivo) {
+            setDlPct(100);
+            setBlob(b);
+          }
+          return;
+        }
+        const reader = r.body.getReader();
+        const parts: Uint8Array[] = [];
+        let got = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          parts.push(value);
+          got += value.length;
+          if (vivo) setDlPct(Math.min(100, Math.round((got / total) * 100)));
+        }
+        if (vivo) {
+          setDlPct(100);
+          setBlob(new Blob(parts as BlobPart[], { type: "video/mp4" }));
+        }
+      } catch {
+        /* se puede compartir el link igual */
+      }
+    })();
     return () => {
       vivo = false;
     };
@@ -179,6 +208,15 @@ export function Mp4Download({
           className="mb-2 w-full rounded-lg bg-black"
           style={{ maxHeight: "60vh" }}
         />
+        <div className="mb-2">
+          <div className="mb-0.5 flex justify-between text-[10px]">
+            <span className="muted">{dlPct < 100 ? "Bajando el video a tu teléfono…" : "✔ Video bajado, listo para guardar"}</span>
+            <span className="font-bold">{dlPct}%</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--line)" }}>
+            <div className="h-full rounded-full transition-all" style={{ width: `${dlPct}%`, background: "#22c55e" }} />
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-1.5">
           <a className="btn-brand px-2 py-2 text-xs" href={shortcutLink(job.file_url)}>
             📲 Guardar en Fotos
@@ -210,6 +248,10 @@ export function Mp4Download({
   }
 
   const durClip = Math.max(1, end - start);
+  const pm = job?.status === "processing" ? /^(\d{1,3})\|(.*)$/.exec(job?.error || "") : null;
+  const pct = job?.status === "done" ? 100 : pm ? Math.min(99, Number(pm[1])) : job?.status === "processing" ? 1 : 0;
+  const pasoTxt =
+    job?.status === "processing" ? (pm ? pm[2] : "Empezando…") : "En la fila, ya casi te toca…";
   const estimado = Math.round(20 + durClip * 0.5 + (subs ? durClip * 1.2 : 0) + (vertical ? durClip * 0.3 : 0));
   const ESTILOS: [string, string, string][] = [
     ["", "Sin subtítulos", "var(--line)"],
@@ -248,26 +290,18 @@ export function Mp4Download({
       )}
       {busy ? (
         <div className="rounded-xl p-2" style={{ background: "var(--card)", border: "1px solid var(--line)" }}>
-          <div className="mb-1 flex items-center justify-between text-[11px]">
-            <span className="font-semibold">
-              ⏳{" "}
-              {job?.status === "processing"
-                ? job?.error || (subs ? "Cortando y poniendo subtítulos…" : "Cortando tu clip…")
-                : "En la fila, ya casi…"}
-            </span>
-            <span className="muted">{secs}s</span>
+          <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-semibold">⏳ {pasoTxt}</span>
+            <span className="text-sm font-black" style={{ color: "#ff2d55" }}>{pct}%</span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--line)" }}>
+          <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: "var(--line)" }}>
             <div
               className="h-full rounded-full transition-all duration-700"
-              style={{
-                width: `${Math.min(95, Math.round((secs / estimado) * 100))}%`,
-                background: "linear-gradient(90deg,#ff2d55,#ff7a45)",
-              }}
+              style={{ width: `${pct}%`, background: "linear-gradient(90deg,#ff2d55,#ff7a45)" }}
             />
           </div>
           <p className="muted mt-1 text-[10px]">
-            Suele tardar unos {estimado} s. Puedes seguir marcando clips mientras tanto.
+            {secs}s · suele tardar unos {estimado} s. Puedes seguir marcando clips mientras tanto.
           </p>
         </div>
       ) : (

@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   const v = q.get("v") || "";
   if (!/^[\w-]{11}$/.test(v)) return json({ error: "Video inválido" }, 400);
   const len = Math.max(5, Math.min(180, Number(q.get("len")) || 30));
-  const n = Math.max(1, Math.min(20, Number(q.get("n")) || 5));
+  const n = Math.max(1, Math.min(2000, Number(q.get("n")) || 5));
   const durHint = Number(q.get("dur")) || 0;
 
   let heat: ReturnType<typeof parseHeatmap> = [];

@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
   // Freno anti-abuso
   const { count } = await sb.from("clip_jobs").select("id", { count: "exact", head: true }).eq("status", "pending");
-  if ((count || 0) > 30) return json({ error: "Hay mucha cola ahora mismo. Intenta en un ratito." }, 429);
+  if ((count || 0) > 80) return json({ error: "Hay mucha cola ahora mismo. Intenta en un ratito." }, 429);
 
   const { data, error } = await sb
     .from("clip_jobs")

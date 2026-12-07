@@ -189,7 +189,7 @@ export default function ClipStudio() {
     setAutoInfo("");
     try {
       const dur = yt.duration ? Math.floor(yt.duration) : 0;
-      const r = await fetch(`/api/auto-clips?v=${videoId}&len=${autoLen}&n=${autoN}&dur=${dur}`, { cache: "no-store" });
+      const r = await fetch(`/api/auto-clips?v=${videoId}&len=${autoLen}&n=${autoN || 9999}&dur=${dur}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");
       const list = (j.clips || []) as AutoItem[];
@@ -551,16 +551,26 @@ export default function ClipStudio() {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="muted w-16 text-xs">Cantidad</span>
-            {[3, 5, 10].map((n) => (
+            {[5, 10, 20, 50, 0].map((n) => (
               <button
                 key={n}
                 className="chip"
                 style={autoN === n ? { borderColor: "#ff2d55", color: "#ff2d55" } : undefined}
                 onClick={() => setAutoN(n)}
               >
-                {n} clips
+                {n === 0 ? "♾️ Todo el video" : `${n} clips`}
               </button>
             ))}
+            <input
+              type="number"
+              min={1}
+              inputMode="numeric"
+              placeholder="Otro #"
+              className="input py-1"
+              style={{ width: 90 }}
+              value={autoN > 0 && ![5, 10, 20, 50].includes(autoN) ? autoN : ""}
+              onChange={(e) => setAutoN(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+            />
           </div>
           <button className="btn-brand mt-3 w-full" onClick={buscarAuto} disabled={autoBusy}>
             {autoBusy ? "Buscando los mejores momentos…" : "✨ Hacer clips automáticos"}
