@@ -2,10 +2,10 @@
 import { useEffect, useState } from "react";
 
 const FONDOS = [
-  { src: "/bg/anime1.webp", name: "Ciudad neón", tint: "#a855f7" },
-  { src: "/bg/anime2.webp", name: "Sakura", tint: "#ff5c8a" },
-  { src: "/bg/anime3.webp", name: "Galaxia", tint: "#22d3ee" },
-  { src: "/bg/anime4.webp", name: "Islas mágicas", tint: "#f59e0b" },
+  { src: "/bg/anime1.webp", name: "Equipo neón", tint: "#a855f7" },
+  { src: "/bg/anime2.webp", name: "Sakura mágico", tint: "#ff5c8a" },
+  { src: "/bg/anime3.webp", name: "Héroes galácticos", tint: "#22d3ee" },
+  { src: "/bg/anime4.webp", name: "Aventura fantasía", tint: "#f59e0b" },
 ];
 
 // Fondo estilo anime que va cambiando solo (o lo eliges tú) + pétalos flotando
@@ -48,11 +48,11 @@ export default function AnimeBg() {
     <>
       <div className="anime-bg" aria-hidden>
         {FONDOS.map((f, n) => (
-          <div key={f.src} className="anime-layer" style={{ backgroundImage: `url(${f.src})`, opacity: n === i ? 1 : 0 }} />
+          <div key={f.src} className={"anime-layer" + (n === i ? " on" : "")} style={{ backgroundImage: `url(${f.src})`, opacity: n === i ? 1 : 0 }} />
         ))}
         <div className="anime-shade" />
         <div className="petals">
-          {Array.from({ length: 14 }).map((_, n) => (
+          {Array.from({ length: 8 }).map((_, n) => (
             <span key={n} style={{ left: `${(n * 7.3) % 100}%`, animationDelay: `${(n * 1.7) % 12}s`, animationDuration: `${10 + (n % 5) * 2}s` }} />
           ))}
         </div>
