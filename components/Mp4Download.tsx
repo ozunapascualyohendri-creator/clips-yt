@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Miniatura } from "./Miniatura";
 
 type Job = { id: string; status: "pending" | "processing" | "done" | "error"; file_url: string | null; error: string | null };
 
@@ -277,6 +278,7 @@ export function Mp4Download({
             </button>
           </div>
         )}
+        <Miniatura blob={blob} titulo={cap?.title || label || ""} nombre={fileBase} />
         <div className="grid grid-cols-2 gap-1.5">
           <a className="btn-brand px-2 py-2 text-xs" href={shortcutLink(job.file_url)}>
             📲 Guardar en Fotos
