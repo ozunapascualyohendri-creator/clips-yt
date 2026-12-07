@@ -1,0 +1,19 @@
+name: setup
+on: push
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -L -o /tmp/app.zip "https://muse.ai/files/1522273400960161/1669609884624750/i467v3o9e8dwboym2klpoa99/clips-yt-next-v2.zip"
+          unzip -q /tmp/app.zip -d /tmp/app
+          cp -r /tmp/app/clips-yt-next/. .
+          rm -rf .github
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "App Clips YT v2"
+          git push
