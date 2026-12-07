@@ -7,6 +7,9 @@ import type { Clip } from "@/lib/types";
 import { ClipStore, clearLocal, cloudStore, localAll, localStore } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase/client";
 import { hasSupabase } from "@/lib/supabase/config";
+import { Mp4Download, ShortcutHelp } from "./Mp4Download";
+
+type AutoItem = { start_sec: number; end_sec: number; score: number; reason: string; label: string; saved?: boolean };
 
 export default function ClipStudio() {
   const [link, setLink] = useState("");
@@ -30,6 +33,12 @@ export default function ClipStudio() {
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [localPending, setLocalPending] = useState(0);
+  const [showHelp, setShowHelp] = useState(false);
+  const [autoLen, setAutoLen] = useState(30);
+  const [autoN, setAutoN] = useState(5);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoList, setAutoList] = useState<AutoItem[]>([]);
+  const [autoInfo, setAutoInfo] = useState("");
 
   const say = useCallback((m: string) => {
     setToast(m);
@@ -102,6 +111,8 @@ export default function ClipStudio() {
     setFin(null);
     setLabel("");
     setEditingId(null);
+    setAutoList([]);
+    setAutoInfo("");
   };
 
   const pegar = async () => {
@@ -168,6 +179,66 @@ export default function ClipStudio() {
     } catch (e) {
       say("Error guardando: " + (e as Error).message);
     }
+  };
+
+  // ✨ Clips automáticos
+  const buscarAuto = async () => {
+    if (!videoId) return;
+    setAutoBusy(true);
+    setAutoInfo("");
+    try {
+      const dur = yt.duration ? Math.floor(yt.duration) : 0;
+      const r = await fetch(`/api/auto-clips?v=${videoId}&len=${autoLen}&n=${autoN}&dur=${dur}`, { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Error");
+      const list = (j.clips || []) as AutoItem[];
+      setAutoList(list);
+      if (!list.length) setAutoInfo("No pude sacar clips de este video. Dale play un momento y prueba otra vez.");
+      else if (j.has_heatmap) setAutoInfo("Basado en lo que la gente más repite de este video en YouTube 🔥");
+      else if (j.chapters) setAutoInfo("Este video no tiene datos de lo más visto; usé sus capítulos.");
+      else setAutoInfo("Este video no tiene datos de lo más visto; repartí los clips a lo largo del video.");
+    } catch (e) {
+      say("Error buscando clips: " + (e as Error).message);
+    } finally {
+      setAutoBusy(false);
+    }
+  };
+
+  const guardarAuto = async (idx: number[]) => {
+    if (!store || !videoId) return;
+    let ok = 0;
+    for (const i of idx) {
+      const a = autoList[i];
+      if (!a || a.saved) continue;
+      try {
+        await store.add({
+          video_id: videoId,
+          video_url: canonicalUrl(videoId),
+          video_title: yt.title || null,
+          start_sec: a.start_sec,
+          end_sec: a.end_sec,
+          label: a.label,
+        });
+        ok++;
+        setAutoList((l) => l.map((x, k) => (k === i ? { ...x, saved: true } : x)));
+      } catch (e) {
+        say("Error guardando: " + (e as Error).message);
+        break;
+      }
+    }
+    if (ok) {
+      say(ok === 1 ? "Clip guardado ✔" : `${ok} clips guardados ✔`);
+      refresh();
+    }
+  };
+
+  const editarAuto = (a: AutoItem) => {
+    setInicio(a.start_sec);
+    setFin(a.end_sec);
+    setLabel(a.label);
+    setEditingId(null);
+    yt.seek(a.start_sec);
+    document.getElementById("editor")?.scrollIntoView({ behavior: "smooth" });
   };
 
   const editar = (c: Clip) => {
@@ -382,8 +453,8 @@ export default function ClipStudio() {
 
       {/* Paso 2: editor */}
       {videoId && (
-        <section className="card mb-3">
-          <p className="mb-3 text-sm font-bold">2 · {editingId ? "Editando clip" : "Marca tu clip"}</p>
+        <section className="card mb-3" id="editor">
+          <p className="mb-3 text-sm font-bold">2 · {editingId ? "Editando clip" : "Marca tu clip (manual)"}</p>
           <div className="grid grid-cols-2 gap-2">
             <button className="btn-brand py-4" onClick={marcarInicio} disabled={!yt.ready}>
               Marcar inicio
@@ -437,6 +508,9 @@ export default function ClipStudio() {
               {editingId ? "Guardar cambios" : "Guardar clip"}
             </button>
           </div>
+          {valido && (
+            <Mp4Download videoId={videoId} start={inicio!} end={fin!} label={label || null} onHelp={() => setShowHelp(true)} />
+          )}
           {editingId && (
             <button
               className="btn mt-2 w-full text-xs"
@@ -449,6 +523,100 @@ export default function ClipStudio() {
             >
               Cancelar edición
             </button>
+          )}
+        </section>
+      )}
+
+      {/* ✨ Clips automáticos */}
+      {videoId && (
+        <section className="card mb-3">
+          <p className="mb-1 text-sm font-bold">✨ Clips automáticos</p>
+          <p className="muted mb-3 text-xs">La app busca los mejores momentos del video por ti.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="muted w-16 text-xs">Duración</span>
+            {[15, 30, 60].map((n) => (
+              <button
+                key={n}
+                className="chip"
+                style={autoLen === n ? { borderColor: "#ff2d55", color: "#ff2d55" } : undefined}
+                onClick={() => setAutoLen(n)}
+              >
+                {n}s
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="muted w-16 text-xs">Cantidad</span>
+            {[3, 5, 10].map((n) => (
+              <button
+                key={n}
+                className="chip"
+                style={autoN === n ? { borderColor: "#ff2d55", color: "#ff2d55" } : undefined}
+                onClick={() => setAutoN(n)}
+              >
+                {n} clips
+              </button>
+            ))}
+          </div>
+          <button className="btn-brand mt-3 w-full" onClick={buscarAuto} disabled={autoBusy}>
+            {autoBusy ? "Buscando los mejores momentos…" : "✨ Hacer clips automáticos"}
+          </button>
+          {autoInfo && <p className="muted mt-2 text-xs">{autoInfo}</p>}
+          {autoList.length > 0 && (
+            <>
+              <button
+                className="btn mt-3 w-full"
+                onClick={() => guardarAuto(autoList.map((_, i) => i))}
+                disabled={autoList.every((a) => a.saved)}
+              >
+                {autoList.every((a) => a.saved) ? "✔ Todos guardados" : `Guardar todos (${autoList.filter((a) => !a.saved).length})`}
+              </button>
+              <ul className="mt-3 space-y-2">
+                {autoList.map((a, i) => {
+                  const key = `auto-${i}-${a.start_sec}`;
+                  const playing = yt.segment?.key === key;
+                  return (
+                    <li
+                      key={key}
+                      className="rounded-xl p-2.5"
+                      style={{ background: "var(--card2)", border: `1px solid ${playing ? "#ff2d55" : "var(--line)"}` }}
+                    >
+                      <div className="flex items-center gap-2">
+                        <button
+                          className="btn-brand h-10 w-10 shrink-0 p-0"
+                          onClick={() => (playing ? yt.stopSegment() : yt.playSegment(a.start_sec, a.end_sec, repetir, key))}
+                          disabled={!yt.ready}
+                          aria-label="Reproducir"
+                        >
+                          {playing ? "■" : "▶"}
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold">{a.label}</p>
+                          <p className="muted text-xs tabular-nums">
+                            {fmt(a.start_sec)} – {fmt(a.end_sec)} · {a.reason}
+                          </p>
+                        </div>
+                        <span
+                          className="shrink-0 rounded-lg px-2 py-1 text-xs font-black tabular-nums"
+                          style={{ background: a.score >= 70 ? "#ff2d55" : "var(--card)", color: a.score >= 70 ? "#fff" : "var(--text)", border: "1px solid var(--line)" }}
+                        >
+                          {a.score}
+                        </span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-1">
+                        <button className="btn px-1 py-1.5 text-[11px]" onClick={() => editarAuto(a)}>
+                          Ajustar
+                        </button>
+                        <button className="btn px-1 py-1.5 text-[11px]" onClick={() => guardarAuto([i])} disabled={a.saved}>
+                          {a.saved ? "✔ Guardado" : "Guardar"}
+                        </button>
+                      </div>
+                      <Mp4Download videoId={videoId} start={a.start_sec} end={a.end_sec} label={a.label} onHelp={() => setShowHelp(true)} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </section>
       )}
@@ -472,6 +640,7 @@ export default function ClipStudio() {
                   onDelete={() => borrar(c)}
                   onCopyYT={() => copiar(youtubeShareLink(c.video_id, c.start_sec), "Link de YouTube copiado")}
                   onCopyApp={() => copiar(appLink(c), "Link del clip copiado")}
+                  onHelp={() => setShowHelp(true)}
                 />
               ))}
             </ul>
@@ -506,6 +675,7 @@ export default function ClipStudio() {
                       onDelete={() => borrar(c)}
                       onCopyYT={() => copiar(youtubeShareLink(c.video_id, c.start_sec), "Link de YouTube copiado")}
                       onCopyApp={() => copiar(appLink(c), "Link del clip copiado")}
+                      onHelp={() => setShowHelp(true)}
                     />
                   ))}
                 </ul>
@@ -516,8 +686,13 @@ export default function ClipStudio() {
       </section>
 
       <p className="muted mt-6 text-center text-xs">
-        Los clips se guardan como marcas y se reproducen desde YouTube. Esta web no descarga MP4.
+        Toca ⬇️ Descargar MP4 en cualquier clip para bajarlo.{" "}
+        <button className="underline" onClick={() => setShowHelp(true)}>
+          Cómo guardarlo en Fotos (atajo)
+        </button>
       </p>
+
+      {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
 
       {/* Login */}
       {showLogin && (
@@ -601,6 +776,7 @@ function ClipRow({
   onDelete,
   onCopyYT,
   onCopyApp,
+  onHelp,
 }: {
   c: Clip;
   n: number;
@@ -610,6 +786,7 @@ function ClipRow({
   onDelete: () => void;
   onCopyYT: () => void;
   onCopyApp: () => void;
+  onHelp: () => void;
 }) {
   return (
     <li className="rounded-xl p-2.5" style={{ background: "var(--card2)", border: `1px solid ${playing ? "#ff2d55" : "var(--line)"}` }}>
@@ -638,6 +815,7 @@ function ClipRow({
           Borrar
         </button>
       </div>
+      <Mp4Download videoId={c.video_id} start={c.start_sec} end={c.end_sec} label={c.label} onHelp={onHelp} />
     </li>
   );
 }

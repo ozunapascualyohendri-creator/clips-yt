@@ -5,7 +5,7 @@ Pega un link de YouTube, el video carga completo, y marcas **todos los clips que
 **Stack:** Next.js (frontend) · Supabase (base de datos + login) · GitHub (versiones) · Vercel (publicar).
 **Todo gratis**: no necesitas Claude Pro ni nada pagado para usar esta app.
 
-> ⚠️ **Importante:** esta web **no descarga MP4** de YouTube. YouTube lo bloquea y va contra sus términos (y Vercel no lo permite). Los clips se guardan como **marcas de tiempo** y se reproducen desde YouTube. Los links de los clips abren el video justo donde empieza el clip.
+> ✨ **Nuevo (v2):** clips **automáticos** (la app busca lo más repetido del video, sus capítulos o reparte parejo) y **descarga MP4** de cada clip con botón **📲 Guardar en Fotos** (atajo de iPhone). El MP4 lo prepara un "worker" que corre aparte (en la computadora de Muse); la web en Vercel solo hace la cola.
 
 ---
 
@@ -73,12 +73,41 @@ En Supabase → **Authentication → URL Configuration**:
 5. En cada clip: **Editar**, **Borrar**, **Link clip** (abre esta app con el clip listo) o **Link YT** (abre YouTube en el segundo del inicio).
 
 ## Límites
-- No descarga ni corta MP4 (ver nota arriba). Para MP4 usa un editor en tu teléfono (CapCut, etc.) con tus propios videos.
+- El MP4 depende del worker: si el worker está apagado, el clip se queda en "Preparando tu clip…". Los MP4 se borran solos a las 48 horas (pídelo otra vez si hace falta).
+- Máximo 3 minutos por clip MP4 y máximo 30 pedidos en cola a la vez.
+- YouTube a veces bloquea descargas; si pasa, sale un error y puedes reintentar.
+- "Lo más repetido" solo existe en videos con muchas vistas; si no hay, usa capítulos o reparte parejo.
+- Usa solo videos que tengas derecho a usar.
 - Videos que su dueño no deja insertar (embed) no se pueden reproducir aquí.
 - En iPhone, el primer play siempre necesita que toques el botón (regla de Apple).
 - Los links de clips de YouTube saben dónde empieza, pero YouTube no deja marcar dónde termina.
 
+## v2: Clips automáticos + MP4 + atajo de iPhone
+
+### A) Base de datos (una sola vez)
+En Supabase → **SQL Editor** → pega y corre todo `supabase/jobs.sql` (crea la tabla `clip_jobs` y el almacenamiento público `clips`). Se puede correr dos veces sin problema.
+
+### B) Variables nuevas en Vercel
+Vercel → tu proyecto → **Settings → Environment Variables** (Production, Preview y Development), además de las dos `NEXT_PUBLIC_…` que ya tienes:
+- `SUPABASE_SERVICE_ROLE_KEY` = la llave **service_role / secret** de Supabase (Project Settings → API Keys). ⚠️ Nunca la pongas con `NEXT_PUBLIC_`.
+- `WORKER_TOKEN` = la clave larga del worker (la misma que está en el archivo del worker).
+Después: **Deployments → Redeploy**.
+
+### C) Worker (prepara los MP4)
+Carpeta `clips-yt-worker/` (fuera de este proyecto): `worker.py` revisa la cola cada 5 s, baja el pedazo con yt-dlp + ffmpeg (H.264/AAC, ≤720p, faststart) y lo sube a Supabase Storage. Config en `~/.config/clips-yt/worker.env` (`API_BASE`, `WORKER_TOKEN`). Corre como servicio `clips-yt-worker` (systemd).
+
+### D) Atajo "Guardar Clip" en el iPhone (una sola vez)
+1. Abre la app **Atajos** → **+** (nuevo atajo).
+2. Ponle de nombre exactamente **Guardar Clip**.
+3. Agrega la acción **Obtener contenido de URL** (que use la *Entrada del atajo*).
+4. Agrega la acción **Guardar en álbum de fotos** (álbum Recientes).
+5. En los detalles (ⓘ) activa **Mostrar en hoja de compartir** y que acepte **Texto** y **URL**.
+6. Listo: en la web toca **⬇️ Descargar MP4** → espera "Preparando tu clip…" → **📲 Guardar en Fotos**. La primera vez iPhone pregunta permiso: toca **Permitir siempre**.
+
+**Sin atajo:** toca **Abrir video** → botón **Compartir** de Safari → **Guardar video**. O toca **⬇️ Descargar** → se va a la app Archivos → ábrelo → Compartir → Guardar video.
+
 ## Archivos
+- `app/api/auto-clips` (clips automáticos), `app/api/jobs` (pedidos MP4), `app/api/worker/*` (solo para el worker), `components/Mp4Download.tsx` (botones MP4 + ayuda del atajo), `lib/autoclips.ts`, `supabase/jobs.sql`.
 - `app/` páginas (Next.js App Router) · `app/auth/callback` login
 - `components/ClipStudio.tsx` la app · `components/useYouTubePlayer.ts` el reproductor
 - `lib/store.ts` guarda en Supabase o en el teléfono (modo demo)
