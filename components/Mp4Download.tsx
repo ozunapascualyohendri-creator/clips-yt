@@ -16,7 +16,7 @@ function nice(label: string | null | undefined) {
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^\w-]+/g, "_")
       .replace(/^_+|_+$/g, "")
-      .slice(0, 50) || "clip"
+      .slice(0, 60) || "clip"
   );
 }
 
@@ -44,6 +44,7 @@ export function Mp4Download({
   const [subs, setSubs] = useState("amarillo");
   const [vertical, setVertical] = useState(true);
   const [q, setQ] = useState(1080);
+  const [sil, setSil] = useState(true);
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -54,7 +55,7 @@ export function Mp4Download({
   useEffect(() => {
     setJob(null);
     setErr("");
-  }, [videoId, start, end, subs, vertical, q]);
+  }, [videoId, start, end, subs, vertical, q, sil]);
 
   const poll = (id: string) => {
     if (timer.current) window.clearInterval(timer.current);
@@ -92,7 +93,7 @@ export function Mp4Download({
       const r = await fetch("/api/jobs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical, q }),
+        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical, q, sil }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");
@@ -159,6 +160,10 @@ export function Mp4Download({
       cap = null;
     }
   }
+  const fileBase = nice(
+    (cap?.title ? cap.title.replace(/^[^\wÀ-ÿ"]+/, "").replace(/"/g, "") : label || "clip") +
+      ` ${Math.floor(start / 60)}m${String(Math.floor(start % 60)).padStart(2, "0")}s`,
+  );
   const copiarTxt = async (t: string, que: string) => {
     try {
       await navigator.clipboard.writeText(t);
@@ -171,7 +176,7 @@ export function Mp4Download({
 
   const compartirVideo = async () => {
     if (!job?.file_url) return;
-    const nombre = `${nice(label)}.mp4`;
+    const nombre = `${fileBase}.mp4`;
     try {
       if (blob && typeof File !== "undefined") {
         const f = new File([blob], nombre, { type: "video/mp4" });
@@ -214,7 +219,7 @@ export function Mp4Download({
   };
 
   if (job?.status === "done" && job.file_url) {
-    const dl = `${job.file_url}?download=${nice(label)}.mp4`;
+    const dl = `${job.file_url}?download=${fileBase}.mp4`;
     return (
       <div className="mt-2 rounded-xl p-2" style={{ background: "var(--card)", border: "1px solid var(--line)" }}>
         <p className="mb-2 text-xs font-semibold text-green-500">✔ Tu MP4 está listo, míralo aquí 👇</p>
@@ -271,7 +276,7 @@ export function Mp4Download({
           </button>
         </div>
         {msg && <p className="mt-1 text-[11px] text-green-500">{msg}</p>}
-        <a className="btn mt-1.5 block w-full px-2 py-2 text-center text-xs" href={dl} download={`${nice(label)}.mp4`}>
+        <a className="btn mt-1.5 block w-full px-2 py-2 text-center text-xs" href={dl} download={`${fileBase}.mp4`}>
           ⬇️ Descargar a Archivos
         </a>
         <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -343,6 +348,10 @@ export function Mp4Download({
             </div>
             {q === 1080 && <p className="muted mt-1 text-[10px]">Full HD tarda un poquito más. Si el video no tiene 1080p, sale en la mejor que tenga.</p>}
           </div>
+          <label className="mb-1 flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={sil} onChange={(e) => setSil(e.target.checked)} />
+            🔇 Quitar los silencios (más dinámico)
+          </label>
           <label className="mt-1.5 flex items-center gap-1.5 text-[11px]">
             <input type="checkbox" checked={vertical} onChange={(e) => setVertical(e.target.checked)} />
             Formato vertical 9:16 (TikTok / Reels)

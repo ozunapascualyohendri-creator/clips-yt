@@ -128,6 +128,8 @@ export function buildAutoClips(opts: {
   n: number;
   heat: Marker[];
   chapters: Chapter[];
+  introEnd?: number;
+  skips?: [number, number][];
 }): AutoClip[] {
   const { len, n, chapters } = opts;
   const heat = opts.heat.slice();
@@ -135,7 +137,12 @@ export function buildAutoClips(opts: {
   if (!duration || duration < 3) return [];
   const L = Math.min(len, duration);
   const picked: AutoClip[] = [];
-  const free = (s: number, e: number) => !picked.some((p) => overlaps(p, s - 1, e + 1));
+  const introEnd = Math.max(0, opts.introEnd || 0);
+  const skips = opts.skips || [];
+  const free = (s: number, e: number) =>
+    s >= introEnd &&
+    !skips.some(([a, b]) => s < b && e > a) &&
+    !picked.some((p) => overlaps(p, s - 1, e + 1));
 
   // 1) Lo más repetido (heatmap)
   if (heat.length > 5) {
@@ -217,7 +224,7 @@ export function buildAutoClips(opts: {
 
   // 4) Llenar el resto del video, uno detrás de otro (para "Todo el video" o números grandes)
   if (picked.length < n) {
-    let s = 0;
+    let s = introEnd;
     while (s + Math.min(5, L) <= duration && picked.length < n) {
       const e = Math.min(duration, s + L);
       if (free(s, e)) {
@@ -232,4 +239,44 @@ export function buildAutoClips(opts: {
     ...p,
     label: p.label || (p.reason === "Lo más repetido" ? `🔥 Momento top ${i + 1}` : `Auto ${i + 1}`),
   }));
+}
+
+// Intro y patrocinios: SponsorBlock (gratis, comunidad) → capítulo "Intro" → primeros segundos
+export async function findIntro(
+  id: string,
+  chapters: Chapter[],
+  duration: number,
+): Promise<{ introEnd: number; skips: [number, number][]; how: string }> {
+  const skips: [number, number][] = [];
+  let introEnd = 0;
+  let how = "";
+  try {
+    const cats = encodeURIComponent(JSON.stringify(["intro", "sponsor", "selfpromo", "interaction"]));
+    const r = await fetch(`https://sponsor.ajay.app/api/skipSegments?videoID=${id}&categories=${cats}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (r.ok) {
+      const list = (await r.json()) as { category: string; segment: [number, number] }[];
+      for (const it of list) {
+        const [a, b] = it.segment;
+        if (it.category === "intro" && a <= 10) {
+          introEnd = Math.max(introEnd, b);
+          how = "intro marcada por la comunidad";
+        } else skips.push([a, b]);
+      }
+    }
+  } catch {
+    /* sin datos */
+  }
+  if (!introEnd && chapters.length > 1 && /intro|bienvenid|presentaci|opening|apertura/i.test(chapters[0].title)) {
+    introEnd = chapters[1].start;
+    how = `capítulo “${chapters[0].title.slice(0, 30)}”`;
+  }
+  if (!introEnd && duration > 180) {
+    introEnd = duration > 1200 ? 45 : 20;
+    how = `primeros ${introEnd}s`;
+  }
+  if (introEnd > duration * 0.25) introEnd = Math.min(60, duration * 0.1);
+  return { introEnd: Math.round(introEnd * 10) / 10, skips, how };
 }

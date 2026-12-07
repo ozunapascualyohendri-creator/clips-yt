@@ -1,4 +1,4 @@
-import { buildAutoClips, fetchWatchPage, parseChapters, parseHeatmap, parseMeta } from "@/lib/autoclips";
+import { buildAutoClips, findIntro, fetchWatchPage, parseChapters, parseHeatmap, parseMeta } from "@/lib/autoclips";
 import { json } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,21 @@ export async function GET(req: Request) {
     source = "sin-datos";
   }
   const duration = meta.duration || durHint;
-  const clips = buildAutoClips({ duration, len, n, heat, chapters });
+  const skipIntro = q.get("intro") !== "0";
+  const intro = skipIntro ? await findIntro(v, chapters, duration) : { introEnd: 0, skips: [], how: "" };
+  const clips = buildAutoClips({ duration, len, n, heat, chapters, introEnd: intro.introEnd, skips: intro.skips });
+  // Cada clip con su propio nombre: "Tema del video · Top 1 (12:30)"
+  const tema = (meta.title || "")
+    .split(/\s*[:|\-–—]\s+|\s*\|\s*/)[0]
+    .replace(/#\S+/g, "")
+    .trim()
+    .slice(0, 40);
+  const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  clips.forEach((c, i) => {
+    const tipo =
+      c.reason === "Lo más repetido" ? `🔥 Top ${i + 1}` : c.reason === "Capítulo" ? c.label : `Parte ${i + 1}`;
+    c.label = (tema ? `${tema} · ${tipo}` : tipo) + ` (${mmss(c.start_sec)})`;
+  });
   return json({
     video_id: v,
     title: meta.title || null,
@@ -32,6 +46,9 @@ export async function GET(req: Request) {
     has_heatmap: heat.length > 5,
     chapters: chapters.length,
     source,
+    intro_end: intro.introEnd,
+    intro_how: intro.how,
+    skipped: intro.skips.length,
     clips,
   });
 }

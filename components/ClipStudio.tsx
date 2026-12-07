@@ -10,6 +10,11 @@ import { getSupabase } from "@/lib/supabase/client";
 import { hasSupabase } from "@/lib/supabase/config";
 import { Mp4Download, ShortcutHelp } from "./Mp4Download";
 
+function autoName(title: string | null | undefined, t: number) {
+  const tema = (title || "Clip").split(/\s*[:|\-–—]\s+|\s*\|\s*/)[0].replace(/#\S+/g, "").trim().slice(0, 40);
+  return `${tema || "Clip"} (${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")})`;
+}
+
 type AutoItem = { start_sec: number; end_sec: number; score: number; reason: string; label: string; saved?: boolean };
 
 export default function ClipStudio() {
@@ -36,7 +41,9 @@ export default function ClipStudio() {
   const [localPending, setLocalPending] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
   const [autoLen, setAutoLen] = useState(30);
+  const [lenTxt, setLenTxt] = useState("");
   const [autoN, setAutoN] = useState(5);
+  const [skipIntro, setSkipIntro] = useState(true);
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoList, setAutoList] = useState<AutoItem[]>([]);
   const [autoInfo, setAutoInfo] = useState("");
@@ -162,7 +169,7 @@ export default function ClipStudio() {
       video_title: yt.title || null,
       start_sec: inicio!,
       end_sec: fin!,
-      label: label.trim() || null,
+      label: label.trim() || autoName(yt.title, inicio!),
     };
     try {
       if (editingId) {
@@ -189,7 +196,7 @@ export default function ClipStudio() {
     setAutoInfo("");
     try {
       const dur = yt.duration ? Math.floor(yt.duration) : 0;
-      const r = await fetch(`/api/auto-clips?v=${videoId}&len=${autoLen}&n=${autoN || 9999}&dur=${dur}`, { cache: "no-store" });
+      const r = await fetch(`/api/auto-clips?v=${videoId}&len=${autoLen}&n=${autoN || 9999}&dur=${dur}&intro=${skipIntro ? 1 : 0}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");
       const list = (j.clips || []) as AutoItem[];
@@ -198,6 +205,11 @@ export default function ClipStudio() {
       else if (j.has_heatmap) setAutoInfo("Basado en lo que la gente más repite de este video en YouTube 🔥");
       else if (j.chapters) setAutoInfo("Este video no tiene datos de lo más visto; usé sus capítulos.");
       else setAutoInfo("Este video no tiene datos de lo más visto; repartí los clips a lo largo del video.");
+      if (list.length && j.intro_end > 0) {
+        const mm = Math.floor(j.intro_end / 60);
+        const ss = String(Math.floor(j.intro_end % 60)).padStart(2, "0");
+        setAutoInfo((t) => `${t} ⏭️ Me salté la intro (hasta ${mm}:${ss}, ${j.intro_how})${j.skipped ? ` y ${j.skipped} anuncio(s)` : ""}.`);
+      }
     } catch (e) {
       say("Error buscando clips: " + (e as Error).message);
     } finally {
@@ -481,6 +493,22 @@ export default function ClipStudio() {
               </button>
             ))}
             {valido && <span className="muted ml-auto text-xs">Dura {fmt(fin! - inicio!)}</span>}
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="Otro: 45 o 1:30"
+              className="input py-1"
+              style={{ width: 120, ...(lenTxt ? { borderColor: "#ff2d55" } : {}) }}
+              value={lenTxt}
+              onChange={(e) => {
+                const t = e.target.value.replace(/[^\d:.]/g, "");
+                setLenTxt(t);
+                const p = t.split(":");
+                const sec = p.length > 1 ? Number(p[0]) * 60 + Number(p[1] || 0) : Number(t);
+                if (sec > 0) setAutoLen(Math.max(5, Math.min(180, Math.round(sec))));
+              }}
+            />
+            {lenTxt && <span className="muted text-[10px]">= {autoLen}s (de 5s a 3 min)</span>}
           </div>
 
           <input
@@ -513,7 +541,7 @@ export default function ClipStudio() {
             </button>
           </div>
           {valido && (
-            <Mp4Download videoId={videoId} start={inicio!} end={fin!} label={label || null} onHelp={() => setShowHelp(true)} />
+            <Mp4Download videoId={videoId} start={inicio!} end={fin!} label={label || autoName(yt.title, inicio!)} onHelp={() => setShowHelp(true)} />
           )}
           {editingId && (
             <button
@@ -572,6 +600,10 @@ export default function ClipStudio() {
               onChange={(e) => setAutoN(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
             />
           </div>
+          <label className="mt-2 flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={skipIntro} onChange={(e) => setSkipIntro(e.target.checked)} />
+            ⏭️ Saltar la intro (y los anuncios del youtuber)
+          </label>
           <button className="btn-brand mt-3 w-full" onClick={buscarAuto} disabled={autoBusy}>
             {autoBusy ? "Buscando los mejores momentos…" : "✨ Hacer clips automáticos"}
           </button>
