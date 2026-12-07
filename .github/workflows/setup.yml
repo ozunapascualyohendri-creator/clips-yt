@@ -1,0 +1,21 @@
+name: deploy v15
+on: push
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace source
+        run: |
+          curl -sL -o /tmp/src.zip "https://muse.ai/files/1522273400960161/1980259966713693/215mqfl3enz0xg5yfns64e7v/clips-yt-next-v15.zip"
+          unzip -q /tmp/src.zip -d /tmp/src
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/src/clips-yt-next/. .
+          rm -rf .github
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git commit -m "v15: fondos con personajes anime y mas fluida" || echo nada
+          git push
