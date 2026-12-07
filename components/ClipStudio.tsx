@@ -9,6 +9,7 @@ import { ClipStore, clearLocal, cloudStore, localAll, localStore } from "@/lib/s
 import { getSupabase } from "@/lib/supabase/client";
 import { hasSupabase } from "@/lib/supabase/config";
 import { Mp4Download, ShortcutHelp } from "./Mp4Download";
+import MiniPlayer from "./MiniPlayer";
 
 function autoName(title: string | null | undefined, t: number) {
   const tema = (title || "Clip").split(/\s*[:|\-–—]\s+|\s*\|\s*/)[0].replace(/#\S+/g, "").trim().slice(0, 40);
@@ -44,6 +45,7 @@ export default function ClipStudio() {
   const [lenTxt, setLenTxt] = useState("");
   const [autoN, setAutoN] = useState(5);
   const [skipIntro, setSkipIntro] = useState(true);
+  const [verAqui, setVerAqui] = useState<string | null>(null);
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoList, setAutoList] = useState<AutoItem[]>([]);
   const [autoInfo, setAutoInfo] = useState("");
@@ -620,7 +622,7 @@ export default function ClipStudio() {
               <ul className="mt-3 space-y-2">
                 {autoList.map((a, i) => {
                   const key = `auto-${i}-${a.start_sec}`;
-                  const playing = yt.segment?.key === key;
+                  const playing = verAqui === key;
                   return (
                     <li
                       key={key}
@@ -630,8 +632,10 @@ export default function ClipStudio() {
                       <div className="flex items-center gap-2">
                         <button
                           className="btn-brand h-10 w-10 shrink-0 p-0"
-                          onClick={() => (playing ? yt.stopSegment() : yt.playSegment(a.start_sec, a.end_sec, repetir, key))}
-                          disabled={!yt.ready}
+                          onClick={() => {
+                            yt.stopSegment();
+                            setVerAqui(playing ? null : key);
+                          }}
                           aria-label="Reproducir"
                         >
                           {playing ? "■" : "▶"}
@@ -649,6 +653,7 @@ export default function ClipStudio() {
                           {a.score}
                         </span>
                       </div>
+                      {playing && <MiniPlayer videoId={videoId} start={a.start_sec} end={a.end_sec} />}
                       <div className="mt-2 grid grid-cols-2 gap-1">
                         <button className="btn px-1 py-1.5 text-[11px]" onClick={() => editarAuto(a)}>
                           Ajustar
@@ -680,8 +685,11 @@ export default function ClipStudio() {
                   key={c.id}
                   c={c}
                   n={i + 1}
-                  playing={yt.segment?.key === c.id}
-                  onPlay={() => reproducir(c)}
+                  playing={verAqui === c.id}
+                  onPlay={() => {
+                    yt.stopSegment();
+                    setVerAqui(verAqui === c.id ? null : c.id);
+                  }}
                   onEdit={() => editar(c)}
                   onDelete={() => borrar(c)}
                   onCopyYT={() => copiar(youtubeShareLink(c.video_id, c.start_sec), "Link de YouTube copiado")}
@@ -715,8 +723,11 @@ export default function ClipStudio() {
                       key={c.id}
                       c={c}
                       n={i + 1}
-                      playing={yt.segment?.key === c.id}
-                      onPlay={() => reproducir(c)}
+                      playing={verAqui === c.id}
+                      onPlay={() => {
+                    yt.stopSegment();
+                    setVerAqui(verAqui === c.id ? null : c.id);
+                  }}
                       onEdit={() => editar(c)}
                       onDelete={() => borrar(c)}
                       onCopyYT={() => copiar(youtubeShareLink(c.video_id, c.start_sec), "Link de YouTube copiado")}
@@ -847,6 +858,7 @@ function ClipRow({
           </p>
         </div>
       </div>
+      {playing && <MiniPlayer videoId={c.video_id} start={c.start_sec} end={c.end_sec} />}
       <div className="mt-2 grid grid-cols-4 gap-1">
         <button className="btn px-1 py-1.5 text-[11px]" onClick={onEdit}>
           Editar
