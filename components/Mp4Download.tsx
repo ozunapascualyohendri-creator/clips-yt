@@ -48,7 +48,7 @@ export function Mp4Download({
   const [msg, setMsg] = useState("");
   const [subs, setSubs] = useState("amarillo");
   const [vertical, setVertical] = useState(true);
-  const [q, setQ] = useState(1080);
+  const [q, setQ] = useState(720);
   const [sil, setSil] = useState(true);
   const timer = useRef<number | null>(null);
 
@@ -364,7 +364,7 @@ export function Mp4Download({
                 </button>
               ))}
             </div>
-            {q === 1080 && <p className="muted mt-1 text-[10px]">Full HD tarda un poquito más. Si el video no tiene 1080p, sale en la mejor que tenga.</p>}
+            {q === 1080 && <p className="muted mt-1 text-[10px]">Full HD tarda 2 o 3 veces más que HD. Si el video no tiene 1080p, sale en la mejor que tenga.</p>}
           </div>
           <label className="mb-1 flex items-center gap-2 text-xs">
             <input type="checkbox" checked={sil} onChange={(e) => setSil(e.target.checked)} />
