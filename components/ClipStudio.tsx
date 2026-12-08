@@ -277,6 +277,34 @@ export default function ClipStudio() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const borrarTodo = async () => {
+    const total = clips.length + autoList.length;
+    if (!total) return;
+    if (!confirm(`¿Seguro? Esto borra ${total} clips y no se puede deshacer.`)) return;
+    let fallos = 0;
+    if (store) {
+      for (const c of clips) {
+        try {
+          await store.remove(c.id);
+        } catch {
+          fallos++;
+        }
+      }
+    }
+    setAutoList([]);
+    setEditingId(null);
+    let cancel = 0;
+    try {
+      const r = await fetch("/api/jobs/cancel-all", { method: "POST" });
+      const j = await r.json();
+      cancel = j.cancelados || 0;
+    } catch {
+      /* nada */
+    }
+    refresh();
+    say(fallos ? `Se borraron casi todos (${fallos} fallaron, toca otra vez)` : `🗑️ Listo, borré todos los clips${cancel ? ` y cancelé ${cancel} MP4 en la fila` : ""}`);
+  };
+
   const borrar = async (c: Clip) => {
     if (!store || !confirm(`¿Borrar "${c.label || "clip"}" (${fmt(c.start_sec)}–${fmt(c.end_sec)})?`)) return;
     try {
@@ -726,7 +754,14 @@ export default function ClipStudio() {
 
       {/* Biblioteca */}
       <section className="card">
-        <p className="mb-2 text-sm font-bold">Mis clips ({clips.length})</p>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-sm font-bold">Mis clips ({clips.length})</p>
+          {clips.length + autoList.length > 0 && (
+            <button type="button" className="btn px-2 py-1 text-[11px] text-red-500" onClick={borrarTodo}>
+              🗑️ Eliminar todos los clips
+            </button>
+          )}
+        </div>
         <input className="input mb-3" placeholder="Buscar por nombre o video…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
         {grupos.length === 0 ? (
           <p className="muted text-sm">{clips.length ? "Nada con esa búsqueda." : "Aquí salen todos tus clips, agrupados por video."}</p>
