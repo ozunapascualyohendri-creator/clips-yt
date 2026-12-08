@@ -403,10 +403,14 @@ export function Mp4Download({
   const pm = job?.status === "processing" ? /^(\d{1,3})\|(.*)$/.exec(job?.error || "") : null;
   const pct = job?.status === "done" ? 100 : pm ? Math.min(99, Number(pm[1])) : job?.status === "processing" ? 1 : 0;
   const pasoTxt =
-    job?.status === "processing" ? (pm ? pm[2] : "Empezando…") : "En la fila, ya casi te toca…";
+    job?.status === "processing"
+      ? pm ? pm[2] : "Empezando…"
+      : secs > 90
+        ? "Sigue en la fila… Si tarda mucho, mira el panel de arriba: si la cortadora está apagada, tócale “Prender”."
+        : "En la fila, ya casi te toca…";
   const estimado = Math.round(
     30 + durClip * 0.7 + (subs ? durClip * 1.5 : 0) + (vertical ? durClip * 0.4 : 0) + (q === 480 ? -durClip * 0.2 : 0) +
-      (vertical && cara ? durClip * 1.4 : 0) + (audio ? 2 : 0) + (gTexto || voz ? 8 : 0),
+      (vertical && cara ? durClip * 1.4 : 0) + (audio ? 2 : 0) + (gTexto || voz ? 8 : 0) + (auto ? 6 : 0),
   );
   const ESTILOS: [string, string, string][] = [
     ["", "Sin subtítulos", "var(--line)"],

@@ -14,5 +14,11 @@ export async function POST(req: Request) {
     .update({ error: (b.step || "").slice(0, 80), updated_at: new Date().toISOString() })
     .eq("id", b.id)
     .eq("status", "processing");
+  // v35: latido también mientras corta (antes solo latía entre pedidos y el panel decía "apagada" en clips largos)
+  await sb
+    .from("clip_jobs")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("video_id", "__latido__")
+    .lt("updated_at", new Date(Date.now() - 30e3).toISOString());
   return json({ ok: true });
 }

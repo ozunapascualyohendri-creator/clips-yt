@@ -7,7 +7,16 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const sb = getAdmin();
   if (!sb) return json({ error: "Falta SUPABASE_SERVICE_ROLE_KEY" }, 503);
-  let b: { shots?: string[]; seg?: number; aspect?: string; neg?: string; nombre?: string };
+  let b: {
+    shots?: string[];
+    seg?: number;
+    aspect?: string;
+    neg?: string;
+    nombre?: string;
+    voces_on?: boolean;
+    dialogo?: string;
+    voces?: Record<string, string>;
+  };
   try {
     b = await req.json();
   } catch {
@@ -17,7 +26,22 @@ export async function POST(req: Request) {
   const n = seg === 30 ? 6 : 3;
   const shots = (Array.isArray(b.shots) ? b.shots : []).map((x) => String(x || "").trim().slice(0, 900)).filter(Boolean).slice(0, n);
   if (shots.length < 3) return json({ error: "Faltan las tomas. Escribe tu idea primero." }, 400);
-  const spec = { shots, seg, aspect: b.aspect === "16:9" ? "16:9" : "9:16", neg: String(b.neg || "").slice(0, 300) };
+  // 🗣️ Voces ElevenLabs (opcional): líneas NOMBRE: "texto" + voz elegida por personaje (solo ids simples)
+  const voces: Record<string, string> = {};
+  if (b.voces && typeof b.voces === "object") {
+    for (const [k, v] of Object.entries(b.voces).slice(0, 6)) {
+      if (/^[A-Za-z0-9]{10,40}$/.test(String(v))) voces[String(k).toUpperCase().slice(0, 30)] = String(v);
+    }
+  }
+  const spec = {
+    shots,
+    seg,
+    aspect: b.aspect === "16:9" ? "16:9" : "9:16",
+    neg: String(b.neg || "").slice(0, 300),
+    voces_on: !!b.voces_on,
+    dialogo: b.voces_on ? String(b.dialogo || "").slice(0, 1200) : "",
+    voces: b.voces_on ? voces : {},
+  };
   const enc = Buffer.from(JSON.stringify(spec), "utf8").toString("base64url");
   const label = `§ia=${enc}§ ${String(b.nombre || "Video IA").slice(0, 60)}`;
   const { count } = await sb.from("clip_jobs").select("id", { count: "exact", head: true }).eq("status", "pending").eq("video_id", "__ia__");

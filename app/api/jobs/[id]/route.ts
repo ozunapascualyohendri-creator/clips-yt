@@ -11,7 +11,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (error) return json({ error: error.message }, 500);
   if (!data) return json({ error: "No existe" }, 404);
   // Si se quedó pegado procesando más de 3 min, lo devolvemos a la cola
-  if (data.status === "processing" && Date.now() - new Date(data.updated_at).getTime() > 3 * 60e3) {
+  if (data.status === "processing" && data.video_id !== "__flow__" && Date.now() - new Date(data.updated_at).getTime() > 3 * 60e3) {
     await sb.from("clip_jobs").update({ status: "pending", updated_at: new Date().toISOString() }).eq("id", id);
     data.status = "pending";
   }

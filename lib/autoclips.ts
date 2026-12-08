@@ -6,6 +6,7 @@ export type AutoClip = {
   score: number; // 0-100
   reason: string; // "Lo más repetido" | "Capítulo" | "Reparto parejo"
   label: string;
+  peak?: number; // segundo del pico (para ajustar el corte)
 };
 
 type Marker = { start: number; dur: number; v: number };
@@ -144,48 +145,88 @@ export function buildAutoClips(opts: {
     !skips.some(([a, b]) => s < b && e > a) &&
     !picked.some((p) => overlaps(p, s - 1, e + 1));
 
-  // 1) Lo más repetido (heatmap)
+  // 1) Lo más repetido (heatmap) — v35: picos reales, no 3 clips del mismo momento
   if (heat.length > 5) {
-    // El arranque del video casi siempre sale alto: se le baja peso.
-    heat.forEach((m) => {
-      if (m.start < duration * 0.03) m.v *= 0.5;
+    const N = heat.length;
+    // El arranque y el final (pantallas finales) casi siempre salen altos: se les baja peso.
+    const v = heat.map((m) => {
+      const c = m.start + m.dur / 2;
+      return c < duration * 0.03 || c > duration * 0.97 ? m.v * 0.5 : m.v;
     });
-    const scoreWin = (s: number, e: number) => {
-      let tot = 0;
-      let w = 0;
-      for (const m of heat) {
-        const a = Math.max(s, m.start);
-        const b = Math.min(e, m.start + m.dur);
-        if (b > a) {
-          tot += m.v * (b - a);
-          w += b - a;
-        }
-      }
-      return w ? tot / w : 0;
+    // Suavizado suave para medir la "montaña" sin perder el pico
+    const sm = v.map((x, i) => 0.25 * (v[i - 1] ?? x) + 0.5 * x + 0.25 * (v[i + 1] ?? x));
+    // Prominencia: cuánto sobresale el pico sobre el valle más alto que lo separa de un pico mayor
+    const prom = (i: number) => {
+      let izq = v[i];
+      for (let j = i - 1; j >= 0 && v[j] <= v[i]; j--) izq = Math.min(izq, v[j]);
+      let der = v[i];
+      for (let j = i + 1; j < N && v[j] <= v[i]; j++) der = Math.min(der, v[j]);
+      return v[i] - Math.max(izq, der);
     };
-    const cands = heat
-      .map((m) => {
-        const c = m.start + m.dur / 2;
-        let s = Math.max(0, c - L * 0.35); // el pico cae temprano en el clip (gancho)
-        let e = s + L;
-        if (e > duration) {
-          e = duration;
-          s = Math.max(0, e - L);
-        }
-        return { s, e, v: scoreWin(s, e), peak: m.v };
-      })
-      .sort((a, b) => b.v + b.peak * 0.3 - (a.v + a.peak * 0.3));
-    const top = cands[0]?.v || 1;
+    type Cand = { s: number; e: number; peak: number; rank: number };
+    const cands: Cand[] = [];
+    const ventana = (t: number) => {
+      // el pico cae en el primer tercio del clip: el gancho sale rápido
+      let s = Math.max(0, t - L * 0.33);
+      let e = s + L;
+      if (e > duration) {
+        e = duration;
+        s = Math.max(0, e - L);
+      }
+      return [s, e];
+    };
+    for (let i = 0; i < N; i++) {
+      const izqV = v[i - 1] ?? -1;
+      const derV = v[i + 1] ?? -1;
+      if (!(v[i] > izqV && v[i] >= derV)) continue; // solo máximos locales
+      const p = prom(i);
+      if (p < 0.03) continue;
+      // Interpolación parabólica: ubica el pico DENTRO del pedazo (los videos largos tienen pedazos de 40-80 s)
+      let d = 0;
+      if (i > 0 && i < N - 1) {
+        const den = v[i - 1] - 2 * v[i] + v[i + 1];
+        if (den < 0) d = Math.max(-0.5, Math.min(0.5, (0.5 * (v[i - 1] - v[i + 1])) / den));
+      }
+      const m = heat[i];
+      const t = m.start + m.dur * (0.5 + d);
+      const [s, e] = ventana(t);
+      cands.push({ s, e, peak: t, rank: v[i] * 0.6 + sm[i] * 0.2 + p * 0.6 });
+    }
+    cands.sort((a, b) => b.rank - a.rank);
+    const top = cands[0]?.rank || 1;
+    const lejos = (c: Cand) => !picked.some((p) => Math.abs((p.peak ?? p.start_sec) - c.peak) < Math.max(L, heat[0].dur));
     for (const c of cands) {
       if (picked.length >= n) break;
-      if (!free(c.s, c.e)) continue;
+      if (!free(c.s, c.e) || !lejos(c)) continue;
       picked.push({
         start_sec: r1(c.s),
         end_sec: r1(c.e),
-        score: Math.max(1, Math.min(100, Math.round((c.v / top) * 100))),
+        peak: r1(c.peak),
+        score: Math.max(1, Math.min(100, Math.round((c.rank / top) * 100))),
         reason: "Lo más repetido",
         label: "",
       });
+    }
+    // Si pidieron más clips que picos: siguen los pedazos más vistos que no se pisen con los ya elegidos
+    if (picked.length < n) {
+      const resto = heat
+        .map((m, i) => ({ i, t: m.start + m.dur / 2, val: v[i] }))
+        .filter((x) => x.val >= 0.1)
+        .sort((a, b) => b.val - a.val);
+      const topv = Math.max(...v);
+      for (const x of resto) {
+        if (picked.length >= n) break;
+        const [s, e] = ventana(x.t);
+        if (!free(s, e)) continue;
+        picked.push({
+          start_sec: r1(s),
+          end_sec: r1(e),
+          peak: r1(x.t),
+          score: Math.max(1, Math.min(70, Math.round((x.val / Math.max(topv, 0.01)) * 70))),
+          reason: "Lo más repetido",
+          label: "",
+        });
+      }
     }
   }
 
