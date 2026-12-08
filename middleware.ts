@@ -3,7 +3,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 // Mantiene viva la sesión de Supabase (si está configurado).
 // Página PRIVADA: solo entra quien tenga la llave de la dueña.
-const LLAVE_HASH = "af1ed4da995198eca86680d76ecee7c1eb58d8eb16d919a7cfb8328a008b5fc9";
+const LLAVE_HASH = "e21d353b759ff8c2e265291b8c66fd8e02fc597cda282ebe6e7a63a1f4f7b460";
 async function sha(s: string) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -20,6 +20,8 @@ export async function middleware(request: NextRequest) {
     r.cookies.set("cyt_llave", llaveUrl.trim(), { httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge: 60 * 60 * 24 * 400 });
     return r;
   }
+  // Clave equivocada: espera 1.5 s antes de responder para frenar a quien intente adivinarla
+  if (llaveUrl) await new Promise((r) => setTimeout(r, 1500));
   const ck = request.cookies.get("cyt_llave")?.value || "";
   const dentro = ck !== "" && (await sha(ck)) === LLAVE_HASH;
   if (!dentro) {
