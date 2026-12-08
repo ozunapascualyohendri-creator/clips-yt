@@ -15,12 +15,19 @@ export async function GET(req: Request) {
     .eq("status", "processing")
     .lt("updated_at", new Date(Date.now() - 3 * 60e3).toISOString());
 
+  // Pedidos viejos (más de 2 horas sin empezar) se vencen para que no tapen la fila
+  await sb
+    .from("clip_jobs")
+    .update({ status: "error", error: "Se venció en la fila: pídelo otra vez", updated_at: now })
+    .in("status", ["pending"])
+    .lt("created_at", new Date(Date.now() - 2 * 3600e3).toISOString());
+
   const { data: rows, error } = await sb
     .from("clip_jobs")
     .select("*")
     .eq("status", "pending")
     .order("created_at", { ascending: true })
-    .limit(2);
+    .limit(1);
   if (error) return json({ error: error.message }, 500);
 
   const claimed = [];
