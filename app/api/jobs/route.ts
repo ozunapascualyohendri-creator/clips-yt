@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const end = Math.round(e * 10) / 10;
   // Opciones (subtítulos virales / vertical) viajan al worker dentro del label: "§subs=amarillo;v=1§ nombre"
   const subs = ["amarillo", "verde", "rojo", "caja"].includes(String(body.subs)) ? String(body.subs) : "";
-  const q = [480, 720, 1080].includes(Number(body.q)) ? Number(body.q) : 720;
+  const q = [480, 720].includes(Number(body.q)) ? Number(body.q) : 720;
   const opts =
     subs || body.vertical || q !== 720 || body.sil ? `§subs=${subs};v=${body.vertical ? 1 : 0};q=${q};s=${body.sil ? 1 : 0}§ ` : "";
   const label = (opts + (body.label || "").slice(0, 100)).trim() || null;

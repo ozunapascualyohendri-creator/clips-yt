@@ -349,7 +349,7 @@ export function Mp4Download({
   const pct = job?.status === "done" ? 100 : pm ? Math.min(99, Number(pm[1])) : job?.status === "processing" ? 1 : 0;
   const pasoTxt =
     job?.status === "processing" ? (pm ? pm[2] : "Empezando…") : "En la fila, ya casi te toca…";
-  const estimado = Math.round(30 + durClip * 0.7 + (subs ? durClip * 1.5 : 0) + (vertical ? durClip * 0.4 : 0) + (q === 1080 ? durClip * 1.2 : q === 480 ? -durClip * 0.2 : 0));
+  const estimado = Math.round(30 + durClip * 0.7 + (subs ? durClip * 1.5 : 0) + (vertical ? durClip * 0.4 : 0) + (q === 480 ? -durClip * 0.2 : 0));
   const ESTILOS: [string, string, string][] = [
     ["", "Sin subtítulos", "var(--line)"],
     ["amarillo", "Amarillo", "#FFE500"],
@@ -381,10 +381,9 @@ export function Mp4Download({
           </div>
           <div className="mb-2">
             <p className="mb-1 text-xs font-semibold">🎞️ Calidad del video</p>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {([
-                [1080, "Full HD", "1080p · la mejor"],
-                [720, "HD", "720p · rápida"],
+                [720, "HD", "720p · la mejor"],
                 [480, "Ligera", "480p · pesa poco"],
               ] as const).map(([v, t, d]) => (
                 <button
@@ -399,7 +398,6 @@ export function Mp4Download({
                 </button>
               ))}
             </div>
-            {q === 1080 && <p className="muted mt-1 text-[10px]">Full HD tarda 2 o 3 veces más que HD. Si el video no tiene 1080p, sale en la mejor que tenga.</p>}
           </div>
           <label className="mb-1 flex items-center gap-2 text-xs">
             <input type="checkbox" checked={sil} onChange={(e) => setSil(e.target.checked)} />

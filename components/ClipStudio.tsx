@@ -629,7 +629,7 @@ export default function ClipStudio() {
           <button className="btn mt-2 w-full" onClick={() => buscarAuto()} disabled={autoBusy}>
             ✨ Solo buscar los momentos (sin cortar)
           </button>
-          <p className="muted mt-1 text-[11px]">El primero analiza el video y te deja todos los clips cortados en MP4 listos para bajar. Usa los colores de subtítulos y la calidad que tenga cada clip (amarillo, vertical, 1080p).</p>
+          <p className="muted mt-1 text-[11px]">El primero analiza el video y te deja todos los clips cortados en MP4 listos para bajar. Usa los colores de subtítulos y la calidad que tenga cada clip (amarillo, vertical, HD 720p).</p>
           {autoInfo && <p className="muted mt-2 text-xs">{autoInfo}</p>}
           {autoList.length > 0 && (
             <>
