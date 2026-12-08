@@ -81,7 +81,7 @@ export function Mp4Download({
       } catch {
         /* reintenta en el próximo ciclo */
       }
-      if (Date.now() - t0 > 15 * 60e3) {
+      if (Date.now() - t0 > 120 * 60e3) {
         window.clearInterval(timer.current!);
         timer.current = null;
         setBusy(false);

@@ -27,11 +27,16 @@ export async function GET(req: Request) {
     .select("*")
     .eq("status", "pending")
     .order("created_at", { ascending: true })
-    .limit(1);
+    .limit(30);
   if (error) return json({ error: error.message }, 500);
+  // Primero el clip más corto (sale rápido), y entre iguales el más viejo
+  const cola = (rows || []).slice().sort((a, b) => {
+    const da = Number(a.end_sec) - Number(a.start_sec), db = Number(b.end_sec) - Number(b.start_sec);
+    return Math.round(da / 30) - Math.round(db / 30) || (a.created_at < b.created_at ? -1 : 1);
+  }).slice(0, 1);
 
   const claimed = [];
-  for (const r of rows || []) {
+  for (const r of cola) {
     const { data: ok } = await sb
       .from("clip_jobs")
       .update({ status: "processing", updated_at: now })
