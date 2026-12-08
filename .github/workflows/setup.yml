@@ -1,0 +1,21 @@
+name: deploy v21
+on: push
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -L -o /tmp/s.zip "https://muse.ai/files/1522273400960161/2556376278182423/5pcs3kxb1qn4d8cuihozfu41/clips-yt-next-v20b.zip"
+          cd /tmp && unzip -q s.zip
+          cd $GITHUB_WORKSPACE
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/clips-yt-next/. .
+          rm -rf .github
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git commit -m "v21: tiempo en minutos y cola mas rapida"
+          git push
