@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Invitar } from "./Invitar";
 import { Instalar } from "./Instalar";
 import type { User } from "@supabase/supabase-js";
 import { useYouTubePlayer } from "./useYouTubePlayer";
@@ -405,7 +404,6 @@ export default function ClipStudio() {
         </div>
         <div className="flex items-center gap-1.5">
         <Instalar />
-        <Invitar />
         {hasSupabase ? (
           user ? (
             <button className="btn text-xs" onClick={salir} title={user.email || ""}>
