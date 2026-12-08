@@ -8,12 +8,12 @@ export async function GET(req: Request) {
   if (!sb) return json({ error: "Falta SUPABASE_SERVICE_ROLE_KEY" }, 503);
   const now = new Date().toISOString();
 
-  // Rescatar trabajos pegados (> 10 min procesando)
+  // Rescatar trabajos pegados (> 3 min procesando)
   await sb
     .from("clip_jobs")
     .update({ status: "pending", updated_at: now })
     .eq("status", "processing")
-    .lt("updated_at", new Date(Date.now() - 10 * 60e3).toISOString());
+    .lt("updated_at", new Date(Date.now() - 3 * 60e3).toISOString());
 
   const { data: rows, error } = await sb
     .from("clip_jobs")

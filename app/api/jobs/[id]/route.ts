@@ -10,8 +10,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const { data, error } = await sb.from("clip_jobs").select("*").eq("id", id).maybeSingle();
   if (error) return json({ error: error.message }, 500);
   if (!data) return json({ error: "No existe" }, 404);
-  // Si se quedó pegado procesando más de 10 min, lo devolvemos a la cola
-  if (data.status === "processing" && Date.now() - new Date(data.updated_at).getTime() > 10 * 60e3) {
+  // Si se quedó pegado procesando más de 3 min, lo devolvemos a la cola
+  if (data.status === "processing" && Date.now() - new Date(data.updated_at).getTime() > 3 * 60e3) {
     await sb.from("clip_jobs").update({ status: "pending", updated_at: new Date().toISOString() }).eq("id", id);
     data.status = "pending";
   }

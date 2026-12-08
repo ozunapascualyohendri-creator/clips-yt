@@ -314,7 +314,7 @@ export function Mp4Download({
   const pct = job?.status === "done" ? 100 : pm ? Math.min(99, Number(pm[1])) : job?.status === "processing" ? 1 : 0;
   const pasoTxt =
     job?.status === "processing" ? (pm ? pm[2] : "Empezando…") : "En la fila, ya casi te toca…";
-  const estimado = Math.round(20 + durClip * 0.5 + (subs ? durClip * 1.2 : 0) + (vertical ? durClip * 0.3 : 0) + (q === 1080 ? durClip * 0.6 : q === 480 ? -durClip * 0.15 : 0));
+  const estimado = Math.round(30 + durClip * 0.7 + (subs ? durClip * 1.5 : 0) + (vertical ? durClip * 0.4 : 0) + (q === 1080 ? durClip * 1.2 : q === 480 ? -durClip * 0.2 : 0));
   const ESTILOS: [string, string, string][] = [
     ["", "Sin subtítulos", "var(--line)"],
     ["amarillo", "Amarillo", "#FFE500"],
@@ -389,7 +389,7 @@ export function Mp4Download({
             />
           </div>
           <p className="muted mt-1 text-[10px]">
-            {secs}s · suele tardar unos {estimado} s. Puedes seguir marcando clips mientras tanto.
+            Lleva {tiempo(secs)} · suele tardar unos {tiempo(estimado)}. Puedes seguir marcando clips mientras tanto.
           </p>
         </div>
       ) : (
@@ -452,4 +452,12 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
       </div>
     </div>
   );
+}
+
+function tiempo(t: number): string {
+  const s = Math.max(0, Math.round(t));
+  if (s < 60) return `${s} seg`;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  if (h) return `${h} h ${m} min`;
+  return r ? `${m} min ${r} seg` : `${m} min`;
 }
