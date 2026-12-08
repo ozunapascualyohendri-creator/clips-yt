@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Instalar } from "./Instalar";
+import { EstadoCortadora } from "./EstadoCortadora";
 import type { User } from "@supabase/supabase-js";
 import { useYouTubePlayer } from "./useYouTubePlayer";
 import { canonicalUrl, fmt, parseStartParam, parseTime, parseYouTubeId, thumb, youtubeShareLink } from "@/lib/youtube";
@@ -448,6 +449,7 @@ export default function ClipStudio() {
         )}
         </div>
       </header>
+      <EstadoCortadora />
 
       {localPending > 0 && store?.mode === "cloud" && (
         <div className="card mb-3 flex items-center justify-between gap-2 text-sm">
@@ -713,7 +715,7 @@ export default function ClipStudio() {
                           {a.saved ? "✔ Guardado" : "Guardar"}
                         </button>
                       </div>
-                      <Mp4Download videoId={videoId} start={a.start_sec} end={a.end_sec} label={a.label} onHelp={() => setShowHelp(true)} go={cortarTodo} delay={i * 400} />
+                      <Mp4Download videoId={videoId} start={a.start_sec} end={a.end_sec} label={a.label} onHelp={() => setShowHelp(true)} go={cortarTodo} delay={i * 400} auto />
                     </li>
                   );
                 })}
@@ -785,7 +787,7 @@ export default function ClipStudio() {
               <div key={g.id}>
                 <button className="mb-2 flex w-full items-center gap-3 text-left" onClick={() => abrirVideo(g.id, g.items[0]?.start_sec || 0)}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={thumb(g.id)} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
+                  <img src={thumb(g.id)} alt="" loading="lazy" decoding="async" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
                   <span className="line-clamp-2 text-sm font-semibold">{g.title}</span>
                 </button>
                 <ul className="space-y-2">

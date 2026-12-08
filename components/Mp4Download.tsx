@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Miniatura } from "./Miniatura";
+import dynamic from "next/dynamic";
+const Miniatura = dynamic(() => import("./Miniatura").then((m) => m.Miniatura), { ssr: false });
 
 type Job = { id: string; status: "pending" | "processing" | "done" | "error"; file_url: string | null; error: string | null };
 
@@ -30,6 +31,7 @@ export function Mp4Download({
   onHelp,
   go = 0,
   delay = 0,
+  auto = false,
 }: {
   videoId: string;
   start: number;
@@ -38,6 +40,7 @@ export function Mp4Download({
   onHelp: () => void;
   go?: number;
   delay?: number;
+  auto?: boolean;
 }) {
   const [job, setJob] = useState<Job | null>(null);
   const [err, setErr] = useState("");
@@ -51,9 +54,11 @@ export function Mp4Download({
   const [q, setQ] = useState(720);
   const [sil, setSil] = useState(true);
   const timer = useRef<number | null>(null);
+  const stopRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => {
-    if (timer.current) window.clearInterval(timer.current);
+    stopRef.current?.();
+    if (timer.current) window.clearTimeout(timer.current);
   }, []);
 
   // Si cambian los tiempos del clip, se resetea
@@ -62,32 +67,57 @@ export function Mp4Download({
     setErr("");
   }, [videoId, start, end, subs, vertical, q, sil]);
 
+  // Revisa el estado sin gastar: más seguido cuando se está cortando, más lento en la fila,
+  // y en pausa cuando la app está en segundo plano (ahorra batería y llamadas gratis de Vercel).
   const poll = (id: string) => {
-    if (timer.current) window.clearInterval(timer.current);
+    stopRef.current?.();
+    if (timer.current) window.clearTimeout(timer.current);
     const t0 = Date.now();
-    timer.current = window.setInterval(async () => {
+    let ultimo: string = "pending";
+    let fin = false;
+    const tick = window.setInterval(() => {
+      if (fin) return window.clearInterval(tick);
       setSecs(Math.round((Date.now() - t0) / 1000));
+    }, 1000);
+    stopRef.current = () => {
+      fin = true;
+      window.clearInterval(tick);
+    };
+    const parar = () => {
+      fin = true;
+      window.clearInterval(tick);
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = null;
+      setBusy(false);
+    };
+    const vuelta = async () => {
+      if (fin) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        timer.current = window.setTimeout(vuelta, 1000);
+        return;
+      }
       try {
         const r = await fetch(`/api/jobs/${id}`, { cache: "no-store" });
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || "Error");
         setJob(j);
+        ultimo = j.status;
         if (j.status === "done" || j.status === "error") {
-          window.clearInterval(timer.current!);
-          timer.current = null;
-          setBusy(false);
+          parar();
           if (j.status === "error") setErr(j.error || "No se pudo preparar el clip.");
+          return;
         }
       } catch {
-        /* reintenta en el próximo ciclo */
+        /* reintenta en la próxima vuelta */
       }
       if (Date.now() - t0 > 120 * 60e3) {
-        window.clearInterval(timer.current!);
-        timer.current = null;
-        setBusy(false);
+        parar();
         setErr("Se tardó demasiado. Toca otra vez para reintentar.");
+        return;
       }
-    }, 1500);
+      timer.current = window.setTimeout(vuelta, ultimo === "processing" ? 2000 : 5000);
+    };
+    timer.current = window.setTimeout(vuelta, 1200);
   };
 
   const pedir = async () => {
@@ -98,7 +128,7 @@ export function Mp4Download({
       const r = await fetch("/api/jobs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical, q, sil }),
+        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical, q, sil, prio: !auto }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");

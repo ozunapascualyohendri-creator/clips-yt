@@ -6,7 +6,7 @@ const MAX_LEN = 180;
 export async function POST(req: Request) {
   const sb = getAdmin();
   if (!sb) return json({ error: "La descarga MP4 no está activada todavía." }, 503);
-  let body: { video_id?: string; start_sec?: number; end_sec?: number; label?: string; subs?: string; vertical?: boolean; q?: number; sil?: boolean };
+  let body: { video_id?: string; start_sec?: number; end_sec?: number; label?: string; subs?: string; vertical?: boolean; q?: number; sil?: boolean; prio?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -23,7 +23,9 @@ export async function POST(req: Request) {
   const subs = ["amarillo", "verde", "rojo", "caja"].includes(String(body.subs)) ? String(body.subs) : "";
   const q = [480, 720].includes(Number(body.q)) ? Number(body.q) : 720;
   const opts =
-    subs || body.vertical || q !== 720 || body.sil ? `§subs=${subs};v=${body.vertical ? 1 : 0};q=${q};s=${body.sil ? 1 : 0}§ ` : "";
+    subs || body.vertical || q !== 720 || body.sil || body.prio
+      ? `§subs=${subs};v=${body.vertical ? 1 : 0};q=${q};s=${body.sil ? 1 : 0}${body.prio ? ";p=1" : ""}§ `
+      : "";
   const label = (opts + (body.label || "").slice(0, 100)).trim() || null;
 
   // Reusar uno igual que ya esté listo o en camino (últimas 24h)
