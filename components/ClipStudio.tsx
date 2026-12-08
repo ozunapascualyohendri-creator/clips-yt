@@ -48,6 +48,7 @@ export default function ClipStudio() {
   const [verAqui, setVerAqui] = useState<string | null>(null);
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoList, setAutoList] = useState<AutoItem[]>([]);
+  const [preguntarBorrar, setPreguntarBorrar] = useState(false);
   const [autoInfo, setAutoInfo] = useState("");
 
   const say = useCallback((m: string) => {
@@ -280,7 +281,7 @@ export default function ClipStudio() {
   const borrarTodo = async () => {
     const total = clips.length + autoList.length;
     if (!total) return;
-    if (!confirm(`¿Seguro? Esto borra ${total} clips y no se puede deshacer.`)) return;
+    setPreguntarBorrar(false);
     let fallos = 0;
     if (store) {
       for (const c of clips) {
@@ -757,11 +758,24 @@ export default function ClipStudio() {
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-sm font-bold">Mis clips ({clips.length})</p>
           {clips.length + autoList.length > 0 && (
-            <button type="button" className="btn px-2 py-1 text-[11px] text-red-500" onClick={borrarTodo}>
+            <button type="button" className="btn px-2 py-1 text-[11px] text-red-500" onClick={() => setPreguntarBorrar(true)}>
               🗑️ Eliminar todos los clips
             </button>
           )}
         </div>
+        {preguntarBorrar && (
+          <div className="mb-3 rounded-xl p-3 text-sm" style={{ background: "var(--card2)", border: "1px solid #ef4444" }}>
+            <p className="mb-2 font-semibold">¿Seguro? Esto borra {clips.length + autoList.length} clips y no se puede deshacer.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="btn py-2 text-xs" onClick={() => setPreguntarBorrar(false)}>
+                No, déjalos
+              </button>
+              <button type="button" className="rounded-xl py-2 text-xs font-bold text-white" style={{ background: "#ef4444" }} onClick={borrarTodo}>
+                Sí, borrar todo
+              </button>
+            </div>
+          </div>
+        )}
         <input className="input mb-3" placeholder="Buscar por nombre o video…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
         {grupos.length === 0 ? (
           <p className="muted text-sm">{clips.length ? "Nada con esa búsqueda." : "Aquí salen todos tus clips, agrupados por video."}</p>
