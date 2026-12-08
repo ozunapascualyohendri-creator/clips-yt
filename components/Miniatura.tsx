@@ -78,8 +78,17 @@ export function Miniatura({ blob, titulo, nombre }: { blob: Blob | null; titulo?
     v.playsInline = true;
     v.preload = "auto";
     v.src = u;
+    v.setAttribute("playsinline", "");
+    v.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+    document.body.appendChild(v);
     vid.current = v;
+    let listo = false;
+    const avisoT = window.setTimeout(() => {
+      if (!listo) setMsg("No pude leer el video para la miniatura. Cierra y vuelve a tocar el botón.");
+    }, 12000);
     v.onloadedmetadata = async () => {
+      listo = true;
+      window.clearTimeout(avisoT);
       setDur(v.duration || 0);
       // Busca solo el cuadro más nítido/colorido entre varios
       const d = v.duration || 1;
@@ -115,7 +124,10 @@ export function Miniatura({ blob, titulo, nombre }: { blob: Blob | null; titulo?
       }
       setT(mejor);
     };
+    try { v.load(); } catch { /* nada */ }
     return () => {
+      window.clearTimeout(avisoT);
+      v.remove();
       URL.revokeObjectURL(u);
       vid.current = null;
     };
@@ -159,7 +171,7 @@ export function Miniatura({ blob, titulo, nombre }: { blob: Blob | null; titulo?
 
   if (!abierto)
     return (
-      <button className="btn-brand mb-2 w-full py-2 text-xs" onClick={() => setAbierto(true)} disabled={!blob}>
+      <button type="button" className="btn-brand mb-2 w-full py-2 text-xs" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMsg(""); setAbierto(true); }} disabled={!blob}>
         {blob ? "🖼️ Crear miniatura llamativa" : "🖼️ Miniatura (espera que baje el video…)"}
       </button>
     );
