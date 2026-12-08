@@ -11,7 +11,6 @@ import { getSupabase } from "@/lib/supabase/client";
 import { hasSupabase } from "@/lib/supabase/config";
 import { Mp4Download, ShortcutHelp } from "./Mp4Download";
 import MiniPlayer from "./MiniPlayer";
-import AnimeBg from "./AnimeBg";
 
 function autoName(title: string | null | undefined, t: number) {
   const tema = (title || "Clip").split(/\s*[:|\-–—]\s+|\s*\|\s*/)[0].replace(/#\S+/g, "").trim().slice(0, 40);
@@ -393,15 +392,14 @@ export default function ClipStudio() {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-3 pb-24 pt-4 sm:px-4">
-      <AnimeBg />
       {/* Encabezado */}
       <header className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="logo-anime grid h-11 w-11 place-items-center rounded-2xl text-lg font-black text-white">
+          <div className="grid h-10 w-10 place-items-center rounded-xl text-lg font-black text-white" style={{ background: "linear-gradient(135deg,#ff2d55,#ff7a45)" }}>
             ✂
           </div>
           <div>
-            <h1 className="titulo-anime text-xl font-black leading-tight">Clips YT</h1>
+            <h1 className="text-lg font-extrabold leading-tight">Clips YT</h1>
             <p className="muted text-xs">Modo: {modo}</p>
           </div>
         </div>
@@ -423,20 +421,6 @@ export default function ClipStudio() {
         )}
         </div>
       </header>
-      {!videoId && (
-        <section className="hero">
-          <h2>
-            Corta tus videos de YouTube <span className="titulo-anime">en segundos</span> ✨
-          </h2>
-          <p>Pega un link, saca los mejores momentos y bájalos en MP4 listos para TikTok y Reels.</p>
-          <div className="pills">
-            <span>♾️ Clips sin límite</span>
-            <span>🔥 Subtítulos virales</span>
-            <span>📱 Vertical 9:16</span>
-            <span>🎞️ Hasta 1080p</span>
-          </div>
-        </section>
-      )}
 
       {localPending > 0 && store?.mode === "cloud" && (
         <div className="card mb-3 flex items-center justify-between gap-2 text-sm">
