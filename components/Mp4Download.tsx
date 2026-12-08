@@ -22,6 +22,24 @@ function nice(label: string | null | undefined) {
   );
 }
 
+/** Gancho automático (gratis, por reglas) a partir del nombre del clip. */
+export function ganchoAuto(label: string | null | undefined, n = 0) {
+  const t = (label || "")
+    .replace(/§[^§]*§/g, "")
+    .replace(/[\[(][^\])]*[\])]/g, " ")
+    .replace(/#\S+/g, " ")
+    .replace(/\b\d{1,2}:\d{2}\b|\b\d+m\d+s\b/g, " ")
+    .replace(/[|•–—_]+/g, " ")
+    .replace(/[^\p{L}\p{N}\s.,¿?¡!'"-]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const corto = t.split(" ").slice(0, 8).join(" ");
+  const ideas = corto
+    ? [`¡Lo que dijo ${corto}!`, `${corto}: nadie esperaba esto`, `Escucha esto hasta el final: ${corto}`, `¿Tú sabías esto? ${corto}`]
+    : ["¡Nadie esperaba esto!", "Escucha esto hasta el final", "¿Tú sabías esto?", "Esto se puso caliente"];
+  return ideas[n % ideas.length].slice(0, 120);
+}
+
 /** Botón "Descargar MP4": crea el trabajo, espera al worker y da Descargar / Guardar en Fotos. */
 export function Mp4Download({
   videoId,
@@ -53,6 +71,13 @@ export function Mp4Download({
   const [vertical, setVertical] = useState(true);
   const [q, setQ] = useState(720);
   const [sil, setSil] = useState(true);
+  // 🤖 Editor IA (todo gratis en la computadora de Muse)
+  const [audio, setAudio] = useState(true);
+  const [cara, setCara] = useState(true);
+  const [gTexto, setGTexto] = useState(false);
+  const [voz, setVoz] = useState(false);
+  const [gIdea, setGIdea] = useState(0);
+  const [gancho, setGancho] = useState(() => ganchoAuto(label, 0));
   const timer = useRef<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
 
@@ -65,7 +90,7 @@ export function Mp4Download({
   useEffect(() => {
     setJob(null);
     setErr("");
-  }, [videoId, start, end, subs, vertical, q, sil]);
+  }, [videoId, start, end, subs, vertical, q, sil, audio, cara, gTexto, voz, gancho]);
 
   // Revisa el estado sin gastar: más seguido cuando se está cortando, más lento en la fila,
   // y en pausa cuando la app está en segundo plano (ahorra batería y llamadas gratis de Vercel).
@@ -128,7 +153,7 @@ export function Mp4Download({
       const r = await fetch("/api/jobs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical, q, sil, prio: !auto }),
+        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical, q, sil, prio: !auto, audio, cara, gancho, gTexto, voz }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");
@@ -379,7 +404,10 @@ export function Mp4Download({
   const pct = job?.status === "done" ? 100 : pm ? Math.min(99, Number(pm[1])) : job?.status === "processing" ? 1 : 0;
   const pasoTxt =
     job?.status === "processing" ? (pm ? pm[2] : "Empezando…") : "En la fila, ya casi te toca…";
-  const estimado = Math.round(30 + durClip * 0.7 + (subs ? durClip * 1.5 : 0) + (vertical ? durClip * 0.4 : 0) + (q === 480 ? -durClip * 0.2 : 0));
+  const estimado = Math.round(
+    30 + durClip * 0.7 + (subs ? durClip * 1.5 : 0) + (vertical ? durClip * 0.4 : 0) + (q === 480 ? -durClip * 0.2 : 0) +
+      (vertical && cara ? durClip * 1.4 : 0) + (audio ? 2 : 0) + (gTexto || voz ? 8 : 0),
+  );
   const ESTILOS: [string, string, string][] = [
     ["", "Sin subtítulos", "var(--line)"],
     ["amarillo", "Amarillo", "#FFE500"],
@@ -437,6 +465,50 @@ export function Mp4Download({
             <input type="checkbox" checked={vertical} onChange={(e) => setVertical(e.target.checked)} />
             Formato vertical 9:16 (TikTok / Reels)
           </label>
+          <div className="mt-2 rounded-lg p-2" style={{ border: "1px dashed var(--line)" }}>
+            <p className="mb-1 text-[11px] font-semibold">🤖 Editor IA (gratis)</p>
+            <label className="mb-1 flex items-center gap-2 text-xs" style={{ opacity: vertical ? 1 : 0.5 }}>
+              <input type="checkbox" checked={vertical && cara} disabled={!vertical} onChange={(e) => setCara(e.target.checked)} />
+              🎯 Cámara sigue la cara {vertical ? "" : "(prende el vertical)"}
+            </label>
+            <label className="mb-1 flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={audio} onChange={(e) => setAudio(e.target.checked)} />
+              🎧 Audio limpio (quita el ruido)
+            </label>
+            <label className="mb-1 flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={gTexto} onChange={(e) => setGTexto(e.target.checked)} />
+              ⚡ Gancho IA: texto grande los primeros 3 segundos
+            </label>
+            <label className="mb-1 flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={voz} onChange={(e) => setVoz(e.target.checked)} />
+              🗣️ Voz IA que dice el gancho al empezar
+            </label>
+            {(gTexto || voz) && (
+              <div className="mt-1">
+                <div className="flex gap-1">
+                  <input
+                    className="input w-full py-2"
+                    maxLength={120}
+                    value={gancho}
+                    onChange={(e) => setGancho(e.target.value)}
+                    placeholder="Escribe tu gancho"
+                  />
+                  <button
+                    type="button"
+                    className="btn shrink-0 px-2 text-[11px]"
+                    onClick={() => {
+                      const n = gIdea + 1;
+                      setGIdea(n);
+                      setGancho(ganchoAuto(label, n));
+                    }}
+                  >
+                    🔄 Otra idea
+                  </button>
+                </div>
+                <p className="muted mt-0.5 text-[10px]">{gancho.length}/120 · la voz IA es gratis y se puede usar en videos que monetizas</p>
+              </div>
+            )}
+          </div>
         </div>
       )}
       {busy ? (

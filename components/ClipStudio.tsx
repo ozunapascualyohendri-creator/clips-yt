@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Instalar } from "./Instalar";
 import { EstadoCortadora } from "./EstadoCortadora";
+import dynamic from "next/dynamic";
+const CrearVideoIA = dynamic(() => import("./CrearVideoIA").then((m) => m.CrearVideoIA), { ssr: false });
 import type { User } from "@supabase/supabase-js";
 import { useYouTubePlayer } from "./useYouTubePlayer";
 import { canonicalUrl, fmt, parseStartParam, parseTime, parseYouTubeId, thumb, youtubeShareLink } from "@/lib/youtube";
@@ -754,6 +756,9 @@ export default function ClipStudio() {
           )}
         </section>
       )}
+
+      {/* 🎬 Crear video con IA */}
+      <CrearVideoIA />
 
       {/* Biblioteca */}
       <section className="card">

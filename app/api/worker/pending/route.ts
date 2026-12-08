@@ -43,7 +43,9 @@ export async function GET(req: Request) {
     .limit(100);
   if (error) return json({ error: error.message }, 500);
   // Primero los que pediste a mano (p=1), después el clip más corto, y entre iguales el más viejo
-  const prio = (r: { label?: string | null }) => (/^§[^§]*;p=1§/.test(r.label || "") ? 0 : 1);
+  // Los videos con IA van de últimos: nunca tapan los clips normales
+  const prio = (r: { label?: string | null; video_id?: string }) =>
+    r.video_id === "__ia__" ? 2 : /^§[^§]*;p=1§/.test(r.label || "") ? 0 : 1;
   const cola = (rows || []).slice().sort((a, b) => {
     if (prio(a) !== prio(b)) return prio(a) - prio(b);
     const da = Number(a.end_sec) - Number(a.start_sec), db = Number(b.end_sec) - Number(b.start_sec);

@@ -112,3 +112,21 @@ Carpeta `clips-yt-worker/` (fuera de este proyecto): `worker.py` revisa la cola 
 - `components/ClipStudio.tsx` la app · `components/useYouTubePlayer.ts` el reproductor
 - `lib/store.ts` guarda en Supabase o en el teléfono (modo demo)
 - `supabase/schema.sql` tabla + seguridad · `.env.example` variables
+
+## 🤖 Editor IA (v34, gratis, corre en la computadora del worker)
+
+Opciones nuevas al pedir el MP4 (cada una falla segura: si da error, el clip sale igual sin ese efecto):
+
+- 🎯 **Cámara sigue la cara** (solo en vertical 9:16): detector de caras YuNet de OpenCV Zoo (licencia MIT), recorte suavizado; si no ve cara, recorta al centro.
+- 🎧 **Audio limpio**: filtro `arnndn` de ffmpeg con el modelo RNNoise `std.rnnn` (github.com/richardpl/arnndn-models, el original de Xiph RNNoise, licencia BSD); si falla, `afftdn`.
+- ⚡ **Gancho IA**: texto grande (letra Anton) los primeros ~3 s, debajo de la cara y encima de los subtítulos. Se genera por reglas desde el nombre del clip (🔄 Otra idea) y se puede editar (máx. 120 letras; viaja en base64url dentro de las opciones).
+- 🗣️ **Voz IA del gancho**: Piper TTS (github.com/OHF-Voice/piper1-gpl), voz **es_MX-ald-medium**. Licencia del set de datos: Unlicense (dominio público); modelo base rdh: CC0. Sirve para videos que se monetizan. El audio original baja al 22% mientras habla la voz.
+
+Opciones en el label: `§subs=..;v=..;q=..;s=..;a=1;c=1;g=<base64url>;gt=1;vz=1;p=1§ nombre` (las etiquetas viejas siguen sirviendo; `p=1` siempre va de último).
+
+## 🎬 Crear video con IA + ✍️ Creador de prompts
+
+- El creador de prompts arma, por reglas (sin IA de pago), 3 tomas enlazadas (15 s) o 6 tomas (30 s) en inglés estilo Google Flow/Veo, con versión en español, estilo, plano, formato y **personaje fijo** guardado en el teléfono para que salga igual en todas las tomas.
+- El botón “Generar video gratis” (oculto mientras `GENERAR_GRATIS = false` en `components/CrearVideoIA.tsx`) manda un pedido `video_id = "__ia__"` a la misma fila (siempre de último). El worker usa el Space público de Hugging Face **Lightricks/ltx-video-distilled** (ZeroGPU): toma 1 texto→video, las demás imagen→video desde el último cuadro, y las une con fundidos. Si se acaba la cuota gratis, las tomas hechas se guardan 3 días para seguir mañana; si ya hay ≥15 s se entrega marcado como incompleto.
+- Licencia LTX-Video (Open Weights License): uso libre, también comercial, para personas y empresas con menos de US$10 millones al año.
+- Token opcional de Hugging Face (cuenta gratis = más cuota): `~/.config/clips-yt/hf_token` (chmod 600).
