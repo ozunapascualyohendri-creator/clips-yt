@@ -212,6 +212,38 @@ export function Mp4Download({
     }
   };
 
+  // Guardar en Archivos: en iPhone lo más seguro es la hoja de compartir con el archivo ("Guardar en Archivos").
+  const guardarArchivos = async () => {
+    if (!job?.file_url) return;
+    const nombre = `${fileBase}.mp4`;
+    const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    try {
+      if (blob && typeof File !== "undefined") {
+        const f = new File([blob], nombre, { type: "video/mp4" });
+        if (esIOS && navigator.canShare?.({ files: [f] })) {
+          aviso("Toca «Guardar en Archivos» en el menú que sale 👇");
+          await navigator.share({ files: [f] });
+          return;
+        }
+        const u = URL.createObjectURL(f);
+        const a = document.createElement("a");
+        a.href = u;
+        a.download = nombre;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(u), 60e3);
+        aviso("✔ Bajando… búscalo en Archivos → Descargas.");
+        return;
+      }
+      if (!blob) aviso("Espera que la barra verde llegue a 100% y toca otra vez.");
+      if (!blob && esIOS) return;
+      window.open(`${job.file_url}?download=${encodeURIComponent(nombre)}`, "_blank");
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") window.open(`${job.file_url}?download=${encodeURIComponent(nombre)}`, "_blank");
+    }
+  };
+
   const compartirLink = async () => {
     if (!job?.file_url) return;
     try {
@@ -236,7 +268,7 @@ export function Mp4Download({
   };
 
   if (job?.status === "done" && job.file_url) {
-    const dl = `${job.file_url}?download=${fileBase}.mp4`;
+    const dl = `${job.file_url}?download=${encodeURIComponent(fileBase + ".mp4")}`;
     return (
       <div className="mt-2 rounded-xl p-2" style={{ background: "var(--card)", border: "1px solid var(--line)" }}>
         <p className="mb-2 text-xs font-semibold text-green-500">✔ Tu MP4 está listo, míralo aquí 👇</p>
@@ -294,8 +326,11 @@ export function Mp4Download({
           </button>
         </div>
         {msg && <p className="mt-1 text-[11px] text-green-500">{msg}</p>}
-        <a className="btn mt-1.5 block w-full px-2 py-2 text-center text-xs" href={dl} download={`${fileBase}.mp4`}>
-          ⬇️ Descargar a Archivos
+        <button className="btn-brand mt-1.5 w-full px-2 py-2.5 text-xs" onClick={guardarArchivos} disabled={!blob}>
+          {blob ? "📁 Guardar en Archivos" : `📁 Preparando el video… ${dlPct}%`}
+        </button>
+        <a className="muted mt-1 block text-center text-[10px] underline" href={dl} target="_blank" rel="noreferrer">
+          ¿No funcionó? Abrir el MP4 en otra pestaña y guardarlo desde ahí
         </a>
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <a className="muted text-[11px] underline" href={job.file_url} target="_blank" rel="noreferrer">
@@ -443,7 +478,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
           <p className="font-semibold">Sin atajo también se puede:</p>
           <p className="muted">
             Toca <b>📤 Compartir video</b> y en la hoja de compartir elige <b>Guardar video</b>: cae directo en Fotos. O usa{" "}
-            <b>⬇️ Descargar a Archivos</b> y búscalo en Archivos → Descargas.
+            <b>📁 Guardar en Archivos</b> y en el menú elige <b>Guardar en Archivos</b>.
           </p>
         </div>
         <button className="btn-brand mt-4 w-full" onClick={onClose}>
