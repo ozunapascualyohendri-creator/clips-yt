@@ -78,7 +78,7 @@ export async function GET(req: Request) {
   // Limpieza: borrar MP4 de más de 2 días (el plan gratis tiene 1 GB)
   if (Math.random() < 0.05) {
     const old = new Date(Date.now() - 48 * 3600e3).toISOString();
-    const { data: viejos } = await sb.from("clip_jobs").select("id").eq("status", "done").not("video_id", "in", '("__latido__","__control__")').lt("updated_at", old).limit(100);
+    const { data: viejos } = await sb.from("clip_jobs").select("id").eq("status", "done").not("video_id", "in", '("__latido__","__control__","__push__")').lt("updated_at", old).limit(100);
     if (viejos && viejos.length) {
       await sb.storage.from(BUCKET).remove(viejos.map((x) => `${x.id}.mp4`));
       await sb

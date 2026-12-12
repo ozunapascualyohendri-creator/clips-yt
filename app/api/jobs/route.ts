@@ -6,7 +6,7 @@ const MAX_LEN = 180;
 export async function POST(req: Request) {
   const sb = getAdmin();
   if (!sb) return json({ error: "La descarga MP4 no está activada todavía." }, 503);
-  let body: { video_id?: string; start_sec?: number; end_sec?: number; label?: string; subs?: string; vertical?: boolean; q?: number; sil?: boolean; prio?: boolean; audio?: boolean; cara?: boolean; gancho?: string; gTexto?: boolean; voz?: boolean };
+  let body: { video_id?: string; start_sec?: number; end_sec?: number; label?: string; subs?: string; vertical?: boolean; q?: number; sil?: boolean; prio?: boolean; audio?: boolean; cara?: boolean; gancho?: string; gTexto?: boolean; voz?: boolean; marca?: string; parte?: number };
   try {
     body = await req.json();
   } catch {
@@ -16,6 +16,7 @@ export async function POST(req: Request) {
   const s = Math.max(0, Number(body.start_sec));
   const e = Number(body.end_sec);
   if (!/^[\w-]{11}$/.test(v) || !isFinite(s) || !isFinite(e) || e <= s) return json({ error: "Clip inválido" }, 400);
+  if ([1, 2].includes(Number(body.parte)) && e - s < 20) return json({ error: "Para partir en Parte 1 y Parte 2 el pedazo tiene que durar 20 segundos o más." }, 400);
   if (e - s > MAX_LEN) return json({ error: `El clip puede durar máximo ${MAX_LEN / 60} minutos.` }, 400);
   const start = Math.round(s * 10) / 10;
   const end = Math.round(e * 10) / 10;
@@ -28,7 +29,10 @@ export async function POST(req: Request) {
   const ia =
     (body.audio ? ";a=1" : "") +
     (body.cara && body.vertical ? ";c=1" : "") +
-    (g ? `;g=${g};gt=${body.gTexto ? 1 : 0};vz=${body.voz ? 1 : 0}` : "");
+    (g ? `;g=${g};gt=${body.gTexto ? 1 : 0};vz=${body.voz ? 1 : 0}` : "") +
+    // v36: plantilla de marca (f = Farándula RD, c = Chisme RD; solo vertical) y Parte 1 / Parte 2
+    (body.vertical && ["f", "c"].includes(String(body.marca)) ? `;m=${body.marca}` : "") +
+    ([1, 2].includes(Number(body.parte)) ? `;pt=${Number(body.parte)}` : "");
   const opts =
     subs || body.vertical || q !== 720 || body.sil || body.prio || ia
       ? `§subs=${subs};v=${body.vertical ? 1 : 0};q=${q};s=${body.sil ? 1 : 0}${ia}${body.prio ? ";p=1" : ""}§ `

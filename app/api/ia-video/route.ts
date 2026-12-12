@@ -16,6 +16,9 @@ export async function POST(req: Request) {
     voces_on?: boolean;
     dialogo?: string;
     voces?: Record<string, string>;
+    amb?: string;
+    labios?: boolean;
+    idea?: string;
   };
   try {
     b = await req.json();
@@ -41,6 +44,10 @@ export async function POST(req: Request) {
     voces_on: !!b.voces_on,
     dialogo: b.voces_on ? String(b.dialogo || "").slice(0, 1200) : "",
     voces: b.voces_on ? voces : {},
+    // 🌃 v36: sonido de ambiente original (auto / hotel / lluvia / ciudad / triste / no)
+    amb: ["auto", "hotel", "lluvia", "ciudad", "triste", "no"].includes(String(b.amb)) ? String(b.amb) : "auto",
+    labios: !!b.labios,
+    idea: String(b.idea || "").slice(0, 300),
   };
   const enc = Buffer.from(JSON.stringify(spec), "utf8").toString("base64url");
   const label = `§ia=${enc}§ ${String(b.nombre || "Video IA").slice(0, 60)}`;

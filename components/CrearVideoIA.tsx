@@ -37,6 +37,7 @@ export function CrearVideoIA() {
   const [err, setErr] = useState("");
   const timer = useRef<number | null>(null);
   const [vocesOn, setVocesOn] = useState(false);
+  const [amb, setAmb] = useState("auto"); // v36 🌃 sonido de ambiente original (gratis y monetizable)
   const [vozDe, setVozDe] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -170,6 +171,8 @@ export function CrearVideoIA() {
           voces_on: vocesOn && hablan.length > 0,
           dialogo: vocesOn ? idea : "",
           voces: vocesOn ? Object.fromEntries(hablan.map((h) => [h, vozPara(h)])) : {},
+          amb,
+          idea: idea.slice(0, 300),
         }),
       });
       const j = await r.json();
@@ -358,8 +361,41 @@ export function CrearVideoIA() {
                       )}
                     </div>
                   )}
+                  <div className="mb-2">
+                    <p className="mb-1 text-[11px] font-semibold">🌃 Sonido de ambiente (gratis, se puede monetizar)</p>
+                    <div className="grid grid-cols-3 gap-1">
+                      {([
+                        ["auto", "Automático"],
+                        ["hotel", "Hotel de noche"],
+                        ["lluvia", "Lluvia"],
+                        ["ciudad", "Calle / ciudad"],
+                        ["triste", "Música triste"],
+                        ["no", "Sin ambiente"],
+                      ] as const).map(([k, n]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setAmb(k)}
+                          className={"rounded-lg px-1 py-1 text-[10px] font-bold " + (amb === k ? "btn-brand" : "btn")}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="muted mt-0.5 text-[10px]">
+                      Sonidos hechos por Muse (no tienen derechos de otro). Va bajito debajo de las voces. «Automático» lo escoge por tu idea
+                      (lluvia, calle, llanto…).
+                    </p>
+                    <label className="mt-1.5 flex items-center gap-2 text-[11px]" style={{ opacity: 0.5 }}>
+                      <input type="checkbox" checked={false} disabled readOnly />
+                      👄 Labios que se mueven con la voz — todavía no
+                    </label>
+                    <p className="muted text-[10px]">
+                      Ya está preparado (LatentSync gratis), pero falta un permiso de conexión para ese servidor. Cuando esté, se prende aquí.
+                    </p>
+                  </div>
                   <button type="button" className="btn-brand w-full py-2 text-xs" onClick={generar}>
-                    🎬 Generar video ({seg} s{vocesOn && hablan.length ? ", con voces" : ", sin audio"})
+                    🎬 Generar video ({seg} s{vocesOn && hablan.length ? ", con voces" : ""}{amb !== "no" ? " + ambiente" : vocesOn && hablan.length ? "" : ", sin audio"})
                   </button>
                 </div>
               ) : job.status === "done" && job.file_url ? (

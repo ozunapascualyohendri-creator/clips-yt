@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Instalar } from "./Instalar";
 import { EstadoCortadora } from "./EstadoCortadora";
+import { Avisos } from "./Avisos";
 import dynamic from "next/dynamic";
 const CrearVideoIA = dynamic(() => import("./CrearVideoIA").then((m) => m.CrearVideoIA), { ssr: false });
 import type { User } from "@supabase/supabase-js";
@@ -452,6 +453,7 @@ export default function ClipStudio() {
         </div>
       </header>
       <EstadoCortadora />
+      <Avisos />
 
       {localPending > 0 && store?.mode === "cloud" && (
         <div className="card mb-3 flex items-center justify-between gap-2 text-sm">

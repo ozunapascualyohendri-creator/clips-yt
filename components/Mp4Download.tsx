@@ -3,6 +3,50 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 const Miniatura = dynamic(() => import("./Miniatura").then((m) => m.Miniatura), { ssr: false });
 
+export type Ajustes = {
+  subs: string; vertical: boolean; q: number; sil: boolean; audio: boolean; cara: boolean;
+  gTexto: boolean; voz: boolean; gancho: string; marca: string;
+};
+
+/** 🔔 Aviso dentro de la página cuando el MP4 sale (sonido + vibración + título), gratis y sin permisos. */
+export function avisoListo(txt = "✅ MP4 listo") {
+  try {
+    navigator.vibrate?.([120, 60, 120]);
+  } catch {}
+  try {
+    const AC = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AC) {
+      const ac = new AC();
+      [880, 1320].forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, ac.currentTime + i * 0.16);
+        g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime + i * 0.16 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + i * 0.16 + 0.15);
+        o.connect(g).connect(ac.destination);
+        o.start(ac.currentTime + i * 0.16);
+        o.stop(ac.currentTime + i * 0.16 + 0.16);
+      });
+    }
+  } catch {}
+  try {
+    if (document.hidden) {
+      const viejo = document.title.replace(/^✅ [^—]*— /, "");
+      document.title = `${txt} — ${viejo}`;
+      const volver = () => {
+        if (!document.hidden) {
+          document.title = viejo;
+          document.removeEventListener("visibilitychange", volver);
+        }
+      };
+      document.addEventListener("visibilitychange", volver);
+    }
+  } catch {}
+}
+
+const MARCAS: [string, string][] = [["", "Sin marca"], ["f", "Farándula RD 🔥"], ["c", "Chisme RD 🎤"]];
+
 type Job = { id: string; status: "pending" | "processing" | "done" | "error"; file_url: string | null; error: string | null };
 
 const SHORTCUT = "Guardar Clip";
@@ -50,6 +94,8 @@ export function Mp4Download({
   go = 0,
   delay = 0,
   auto = false,
+  parte,
+  ajustes,
 }: {
   videoId: string;
   start: number;
@@ -59,6 +105,8 @@ export function Mp4Download({
   go?: number;
   delay?: number;
   auto?: boolean;
+  parte?: 1 | 2;
+  ajustes?: Ajustes;
 }) {
   const [job, setJob] = useState<Job | null>(null);
   const [err, setErr] = useState("");
@@ -67,17 +115,34 @@ export function Mp4Download({
   const [blob, setBlob] = useState<Blob | null>(null);
   const [dlPct, setDlPct] = useState(0);
   const [msg, setMsg] = useState("");
-  const [subs, setSubs] = useState("amarillo");
-  const [vertical, setVertical] = useState(true);
-  const [q, setQ] = useState(720);
-  const [sil, setSil] = useState(true);
+  const [subs, setSubs] = useState(ajustes?.subs ?? "amarillo");
+  const [vertical, setVertical] = useState(ajustes?.vertical ?? true);
+  const [q, setQ] = useState(ajustes?.q ?? 720);
+  const [sil, setSil] = useState(ajustes?.sil ?? true);
   // 🤖 Editor IA (todo gratis en la computadora de Muse)
-  const [audio, setAudio] = useState(true);
-  const [cara, setCara] = useState(true);
-  const [gTexto, setGTexto] = useState(false);
-  const [voz, setVoz] = useState(false);
+  const [audio, setAudio] = useState(ajustes?.audio ?? true);
+  const [cara, setCara] = useState(ajustes?.cara ?? true);
+  const [gTexto, setGTexto] = useState(ajustes?.gTexto ?? false);
+  const [voz, setVoz] = useState(ajustes?.voz ?? false);
   const [gIdea, setGIdea] = useState(0);
-  const [gancho, setGancho] = useState(() => ganchoAuto(label, 0));
+  const [gancho, setGancho] = useState(() => ajustes?.gancho ?? ganchoAuto(label, 0));
+  // v36: 🏷️ plantilla de marca (se recuerda en este teléfono) y ✂️ Parte 1 / Parte 2
+  const [marca, setMarcaSt] = useState(ajustes?.marca ?? "");
+  const [partes, setPartes] = useState(false);
+  const [partesGo, setPartesGo] = useState<Ajustes | null>(null);
+  useEffect(() => {
+    if (ajustes) return;
+    try {
+      const m = localStorage.getItem("cyt_marca");
+      if (m === "f" || m === "c") setMarcaSt(m);
+    } catch {}
+  }, [ajustes]);
+  const setMarca = (m: string) => {
+    setMarcaSt(m);
+    try {
+      localStorage.setItem("cyt_marca", m);
+    } catch {}
+  };
   const timer = useRef<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
 
@@ -90,7 +155,8 @@ export function Mp4Download({
   useEffect(() => {
     setJob(null);
     setErr("");
-  }, [videoId, start, end, subs, vertical, q, sil, audio, cara, gTexto, voz, gancho]);
+    setPartesGo(null);
+  }, [videoId, start, end, subs, vertical, q, sil, audio, cara, gTexto, voz, gancho, marca]);
 
   // Revisa el estado sin gastar: más seguido cuando se está cortando, más lento en la fila,
   // y en pausa cuando la app está en segundo plano (ahorra batería y llamadas gratis de Vercel).
@@ -130,6 +196,7 @@ export function Mp4Download({
         if (j.status === "done" || j.status === "error") {
           parar();
           if (j.status === "error") setErr(j.error || "No se pudo preparar el clip.");
+          else avisoListo(parte ? `✅ Parte ${parte} lista` : "✅ MP4 listo");
           return;
         }
       } catch {
@@ -153,7 +220,7 @@ export function Mp4Download({
       const r = await fetch("/api/jobs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical, q, sil, prio: !auto, audio, cara, gancho, gTexto, voz }),
+        body: JSON.stringify({ video_id: videoId, start_sec: start, end_sec: end, label, subs, vertical, q, sil, prio: !auto || !!parte, audio, cara, gancho, gTexto, voz, marca: vertical ? marca : "", parte }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");
@@ -165,6 +232,12 @@ export function Mp4Download({
       setErr((e as Error).message);
     }
   };
+
+  // ✂️ Parte 1 / Parte 2: cada parte es su propio Mp4Download que se pide solo al aparecer
+  useEffect(() => {
+    if (ajustes) pedir();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // "Cortar todos": cuando el padre sube el contador, pide este MP4 solo
   const goIni = useRef(go);
@@ -224,7 +297,7 @@ export function Mp4Download({
     setMsg(t);
     window.setTimeout(() => setMsg(""), 2500);
   };
-  let cap: { title: string; desc: string } | null = null;
+  let cap: { title: string; desc: string; post?: string; tags?: string } | null = null;
   if (job?.status === "done" && (job?.error || "").startsWith("CAP|")) {
     try {
       cap = JSON.parse((job!.error as string).slice(4));
@@ -326,7 +399,9 @@ export function Mp4Download({
     const dl = `${job.file_url}?download=${encodeURIComponent(fileBase + ".mp4")}`;
     return (
       <div className="mt-2 rounded-xl p-2" style={{ background: "var(--card)", border: "1px solid var(--line)" }}>
-        <p className="mb-2 text-xs font-semibold text-green-500">✔ Tu MP4 está listo, míralo aquí 👇</p>
+        <p className="mb-2 text-xs font-semibold text-green-500">
+          {parte ? `✔ Parte ${parte} de 2 lista, mírala aquí 👇` : "✔ Tu MP4 está listo, míralo aquí 👇"}
+        </p>
         <video
           src={job.file_url}
           controls
@@ -346,7 +421,12 @@ export function Mp4Download({
         </div>
         {cap && (
           <div className="mb-2 rounded-lg p-2 text-xs" style={{ background: "var(--card2)", border: "1px solid var(--line)" }}>
-            <p className="mb-1 font-bold">✍️ Para subirlo a Facebook / TikTok</p>
+            <p className="mb-1 font-bold">✍️ Caption listo pa' Facebook / TikTok</p>
+            {cap.post && (
+              <button className="btn-brand mb-2 w-full py-2 text-[12px]" onClick={() => copiarTxt(cap!.post!, "Caption completo")}>
+                📋 Copiar todo listo pa' publicar
+              </button>
+            )}
             <p className="muted text-[10px]">Título</p>
             <p className="mb-1 font-semibold">{cap.title}</p>
             <button className="btn mb-2 w-full py-1.5 text-[11px]" onClick={() => copiarTxt(cap!.title, "Título")}>
@@ -363,6 +443,11 @@ export function Mp4Download({
             >
               📋 Copiar los dos juntos
             </button>
+            {cap.tags && (
+              <button className="btn mt-1 w-full py-1.5 text-[11px]" onClick={() => copiarTxt(cap!.tags!, "Hashtags")}>
+                #️⃣ Copiar solo los hashtags
+              </button>
+            )}
           </div>
         )}
         <Miniatura blob={blob} titulo={cap?.title || label || ""} nombre={fileBase} />
@@ -410,7 +495,8 @@ export function Mp4Download({
         : "En la fila, ya casi te toca…";
   const estimado = Math.round(
     30 + durClip * 0.7 + (subs ? durClip * 1.5 : 0) + (vertical ? durClip * 0.4 : 0) + (q === 480 ? -durClip * 0.2 : 0) +
-      (vertical && cara ? durClip * 1.4 : 0) + (audio ? 2 : 0) + (gTexto || voz ? 8 : 0) + (auto ? 6 : 0),
+      (vertical && cara ? durClip * 1.4 : 0) + (audio ? 2 : 0) + (gTexto || voz ? 8 : 0) + (auto ? 6 : 0) +
+      (vertical && marca ? durClip * 1.2 + 12 : 0) + (parte ? 40 : 0),
   );
   const ESTILOS: [string, string, string][] = [
     ["", "Sin subtítulos", "var(--line)"],
@@ -419,9 +505,28 @@ export function Mp4Download({
     ["rojo", "Rojo", "#FF3030"],
     ["caja", "Caja", "#FFFFFF"],
   ];
+  const largo = end - start;
+  if (partesGo) {
+    return (
+      <div className="mt-2 rounded-xl p-2" style={{ border: "1px dashed var(--line)" }}>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <p className="text-[11px] font-semibold">✂️ Parte 1 y Parte 2 (se cortan una detrás de la otra)</p>
+          <button className="muted text-[11px] underline" onClick={() => setPartesGo(null)}>
+            Volver
+          </button>
+        </div>
+        {([1, 2] as const).map((n) => (
+          <div key={n} className="mb-1">
+            <p className="text-[11px] font-bold">Parte {n} de 2</p>
+            <Mp4Download videoId={videoId} start={start} end={end} label={label} onHelp={onHelp} parte={n} ajustes={partesGo} />
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="mt-2">
-      {!busy && (
+      {!busy && !ajustes && (
         <div className="mb-2 rounded-xl p-2" style={{ background: "var(--card)", border: "1px solid var(--line)" }}>
           <p className="mb-1 text-[11px] font-semibold">🔥 Subtítulos virales (siguen la voz solos)</p>
           <div className="flex flex-wrap gap-1">
@@ -440,6 +545,39 @@ export function Mp4Download({
                 {n}
               </button>
             ))}
+          </div>
+          <div className="mb-2 mt-2 rounded-lg p-2" style={{ border: "1px dashed var(--line)" }}>
+            <p className="mb-1 text-[11px] font-semibold">🏷️ Plantilla de marca (un toque)</p>
+            <div className="grid grid-cols-3 gap-1">
+              {MARCAS.map(([k, n]) => (
+                <button
+                  key={k || "no"}
+                  type="button"
+                  disabled={!vertical && k !== ""}
+                  onClick={() => setMarca(k)}
+                  className={"rounded-lg px-1 py-1.5 text-[10px] font-bold " + (marca === k && (vertical || k === "") ? "btn-brand" : "btn")}
+                  style={{ opacity: !vertical && k !== "" ? 0.5 : 1 }}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="muted mt-0.5 text-[10px]">
+              {!vertical
+                ? "Prende el formato vertical 9:16 para usar la plantilla."
+                : marca
+                  ? "Cara grande en el cuadro de la marca, logo arriba, la fuente, y al final 2.5 s de «Sígueme pa' la parte 2» (o «pa' más»)."
+                  : "Sale como siempre, sin logo ni tarjeta final."}
+            </p>
+            <label className="mt-1.5 flex items-center gap-2 text-xs" style={{ opacity: largo >= 20 ? 1 : 0.5 }}>
+              <input type="checkbox" checked={partes && largo >= 20} disabled={largo < 20} onChange={(e) => setPartes(e.target.checked)} />
+              ✂️ Partir en Parte 1 y Parte 2 automático
+            </label>
+            <p className="muted text-[10px]">
+              {largo < 20
+                ? "Para partirlo el pedazo tiene que durar 20 s o más."
+                : "Escucha el medio del pedazo y lo parte justo antes de la frase fuerte, pa' que la Parte 1 deje con las ganas. Salen 2 MP4."}
+            </p>
           </div>
           <div className="mb-2">
             <p className="mb-1 text-xs font-semibold">🎞️ Calidad del video</p>
@@ -532,11 +670,25 @@ export function Mp4Download({
           </p>
         </div>
       ) : (
-        <button className="btn-brand w-full py-2 text-xs" onClick={pedir}>
-          ⬇️ Descargar MP4{subs ? " con subtítulos" : ""}
-        </button>
+        !ajustes && (
+          <button
+            className="btn-brand w-full py-2 text-xs"
+            onClick={() =>
+              partes && largo >= 20
+                ? setPartesGo({ subs, vertical, q, sil, audio, cara, gTexto, voz, gancho, marca: vertical ? marca : "" })
+                : pedir()
+            }
+          >
+            {partes && largo >= 20 ? "✂️ Pedir Parte 1 y Parte 2" : `⬇️ Descargar MP4${subs ? " con subtítulos" : ""}`}
+          </button>
+        )
       )}
       {err && <p className="mt-1 text-[11px] text-red-500">{err}</p>}
+      {err && ajustes && !busy && (
+        <button className="btn mt-1 w-full py-1.5 text-[11px]" onClick={pedir}>
+          🔄 Reintentar esta parte
+        </button>
+      )}
     </div>
   );
 }
